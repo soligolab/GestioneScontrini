@@ -15,12 +15,10 @@ import csv
 import zipfile
 from analysis import analysis_bp
 
-# Importa il blueprint analysis
-from analysis import analysis_bp
-
 app = Flask(__name__)
 app.config['UPLOAD_FOLDER'] = 'uploads'
-app.config['SECRET_KEY'] = 'your_secret_key'
+# Chiave da variabile d'ambiente; se manca, una casuale a ogni avvio (si perde solo la lingua scelta).
+app.config['SECRET_KEY'] = os.environ.get('GESTIONESPESE_SECRET_KEY') or os.urandom(32)
 app.config['BABEL_DEFAULT_LOCALE'] = 'en'
 app.config['BABEL_TRANSLATION_DIRECTORIES'] = 'translations'
 
@@ -438,5 +436,6 @@ def get_merchants():
 
 if __name__ == '__main__':
     initialize()
-    app.register_blueprint(analysis_bp)
-    app.run(debug=True, host='0.0.0.0', port=5005)
+    # Debug (e debugger Werkzeug) solo se richiesto esplicitamente: GESTIONESPESE_DEBUG=1
+    debug = os.environ.get('GESTIONESPESE_DEBUG', '') == '1'
+    app.run(debug=debug, host='0.0.0.0', port=5005)
