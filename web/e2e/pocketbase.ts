@@ -14,9 +14,16 @@ const SERVER_DIR = join(import.meta.dirname, '..', '..', 'server');
 export async function avviaPocketBase(): Promise<() => void> {
 	const dir = mkdtempSync(join(tmpdir(), 'gs-e2e-'));
 	const pb = join(SERVER_DIR, 'pocketbase');
-	const comuni = ['--dir', join(dir, 'pb_data'), '--migrationsDir', join(SERVER_DIR, 'pb_migrations')];
+	const comuni = [
+		'--dir',
+		join(dir, 'pb_data'),
+		'--migrationsDir',
+		join(SERVER_DIR, 'pb_migrations')
+	];
 	execFileSync(join(SERVER_DIR, 'fetch-pocketbase.sh'), { stdio: 'ignore' });
-	execFileSync(pb, ['superuser', 'upsert', ADMIN.email, ADMIN.password, ...comuni], { stdio: 'ignore' });
+	execFileSync(pb, ['superuser', 'upsert', ADMIN.email, ADMIN.password, ...comuni], {
+		stdio: 'ignore'
+	});
 	const proc: ChildProcess = spawn(pb, ['serve', '--http', `127.0.0.1:${PB_PORT}`, ...comuni], {
 		stdio: 'ignore'
 	});

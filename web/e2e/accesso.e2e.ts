@@ -26,7 +26,10 @@ test('accesso, navigazione e uscita', async ({ page }, info) => {
 
 	await page.getByRole('link', { name: 'Impostazioni' }).filter({ visible: true }).click();
 	await expect(page.getByText(`Accesso come ${UTENTE.email}`)).toBeVisible();
-	await page.screenshot({ path: `test-results/impostazioni-${info.project.name}.png`, fullPage: true });
+	await page.screenshot({
+		path: `test-results/impostazioni-${info.project.name}.png`,
+		fullPage: true
+	});
 
 	await page.getByRole('button', { name: 'Esci' }).click();
 	await expect(page).toHaveURL(/\/login/);

@@ -1,0 +1,7 @@
+import { elencoSpese, persone } from '#lib/data.js';
+import type { PageLoad } from './$types';
+
+export const load: PageLoad = async () => {
+	const [spese, elencoPersone] = await Promise.all([elencoSpese(), persone()]);
+	return { spese, persone: elencoPersone };
+};

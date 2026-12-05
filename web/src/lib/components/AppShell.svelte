@@ -1,6 +1,5 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import type { RouteId } from '$app/types';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { m } from '#lib/paraglide/messages.js';
@@ -13,7 +12,11 @@
 
 	let { children }: { children: Snippet } = $props();
 
-	const voci: { href: RouteId; label: () => string; icon: typeof ReceiptText }[] = [
+	const voci: {
+		href: '/' | '/riepiloghi' | '/analisi' | '/impostazioni';
+		label: () => string;
+		icon: typeof ReceiptText;
+	}[] = [
 		{ href: '/', label: m.nav_expenses, icon: ReceiptText },
 		{ href: '/riepiloghi', label: m.nav_summaries, icon: ChartPie },
 		{ href: '/analisi', label: m.nav_analysis, icon: SlidersHorizontal },
