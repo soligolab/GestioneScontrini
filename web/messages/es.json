@@ -1,0 +1,5 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"app_title": "Gestión de Gastos",
+	"app_tagline": "Los gastos de casa, con los tickets siempre a mano."
+}

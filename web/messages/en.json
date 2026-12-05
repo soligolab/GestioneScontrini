@@ -1,0 +1,5 @@
+{
+	"$schema": "https://inlang.com/schema/inlang-message-format",
+	"app_title": "Expense Manager",
+	"app_tagline": "Household expenses, with receipts always at hand."
+}
