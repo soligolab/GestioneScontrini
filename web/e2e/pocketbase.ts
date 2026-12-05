@@ -17,6 +17,12 @@ export const UTENTE2 = {
 	password: 'password-di-bruno-123',
 	name: 'Bruno'
 };
+/** account per le prove sulla lingua (una per progetto): cambiarla non disturba gli altri test */
+export const utenteLingua = (progetto: string) => ({
+	email: `lingua-${progetto}@example.test`,
+	password: 'password-lingua-123',
+	name: `Lingua ${progetto}`
+});
 const ADMIN = { email: 'admin@example.test', password: 'admin-password-123' };
 
 const SERVER_DIR = join(import.meta.dirname, '..', '..', 'server');
@@ -50,7 +56,7 @@ export async function avviaPocketBase(): Promise<() => void> {
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ identity: ADMIN.email, password: ADMIN.password })
 	}).then((r) => r.json() as Promise<{ token: string }>);
-	for (const u of [UTENTE, UTENTE2]) {
+	for (const u of [UTENTE, UTENTE2, utenteLingua('telefono'), utenteLingua('desktop')]) {
 		const res = await fetch(`${PB_URL}/api/collections/users/records`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json', Authorization: auth.token },

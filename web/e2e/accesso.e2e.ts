@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { accedi } from './utils';
-import { UTENTE } from './pocketbase';
+import { UTENTE, utenteLingua } from './pocketbase';
 
 test('senza accesso si finisce al login, ricordando la pagina richiesta', async ({ page }) => {
 	await page.goto('/analisi');
@@ -35,14 +35,12 @@ test('accesso, navigazione e uscita', async ({ page }, info) => {
 	await expect(page).toHaveURL(/\/login/);
 });
 
-test('la lingua scelta resta dopo il ricaricamento', async ({ page }) => {
-	await accedi(page);
+test('la lingua scelta resta dopo il ricaricamento', async ({ page }, info) => {
+	// un account apposta: la lingua è salvata sull'account e cambierebbe quella degli altri test
+	await accedi(page, utenteLingua(info.project.name));
 	await page.goto('/impostazioni');
 	await page.getByRole('button', { name: 'English' }).click();
 	await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
 	await page.reload();
 	await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
-	// torna all'italiano per gli altri test (la preferenza è salvata anche sull'account)
-	await page.getByRole('button', { name: 'Italiano' }).click();
-	await expect(page.getByRole('heading', { name: 'Impostazioni' })).toBeVisible();
 });
