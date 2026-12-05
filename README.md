@@ -1,86 +1,28 @@
-# Gestione Scontrini
+# Gestione Spese
 
-Gestione Scontrini è un'applicazione web per la gestione delle spese domestiche. Permette di inserire gli scontrini, organizzarli in un database SQLite, visualizzare le spese e generare un riepilogo mensile per ogni utente.
+Applicazione per le spese di casa: inserimento delle spese con foto o PDF dello scontrino, lettura
+automatica dello scontrino (OCR) dal telefono, riepiloghi con grafici, analisi con filtri, export PDF/CSV.
 
-## Prerequisiti
+> **Stato: in riscrittura (ramo `v2`).** La prima versione, una app Flask del 2024, è conservata nel tag
+> [`v1-flask`](../../tree/v1-flask).
 
-Prima di iniziare, assicurati di avere installato i seguenti software:
+## Architettura
 
-- Python 3.x
-- Pip (gestore dei pacchetti di Python)
+| Parte | Tecnologia | Cartella |
+|---|---|---|
+| Server | [PocketBase](https://pocketbase.io) (SQLite, login, file, API REST) | `server/` |
+| Interfaccia web | SvelteKit (SPA statica servita da PocketBase), TypeScript, Tailwind | `web/` |
+| App Android | Capacitor (stessa interfaccia web) + plugin nativo per OCR (ML Kit), PDF e "Condividi con" | `web/android/`, `web/android-plugin/` |
+| Migrazione dati v1 | script Node/TypeScript | `tools/migrate/` |
+| Esempi di installazione | unit systemd | `deploy/` |
 
-## Installazione
+L'OCR avviene sul telefono: le immagini degli scontrini non vengono inviate a servizi esterni.
 
-1. Clona il repository dal tuo account GitHub:
+## Dati e configurazione
 
-    ```bash
-    git clone https://github.com/katodo/GestioneScontrini.git
-    cd GestioneScontrini
-    ```
-
-2. installa se non già fatto python Venv
-
-    ```bash
-    sudo apt install python3.11-venv
-    ```
-
-3. Installa le dipendenze:
-
-    ```bash
-    ./install_dependency.sh
-    ```
-
-## Avvio dell'applicazione
-
-1. Avvia l'applicazione:
-
-    ```bash
-    python app.py
-    ```
-
-2. Apri il browser e vai all'indirizzo:
-
-    ```
-    http://localhost:5005
-    ```
-
-## Utilizzo
-
-### Inserimento delle spese
-
-1. Compila i campi "Utente", "Data", "Importo" e "Esercente".
-2. (Opzionale) Carica una foto dello scontrino.
-3. Clicca su "Aggiungi" per salvare la spesa.
-
-### Visualizzazione delle spese
-
-La pagina principale mostra una tabella con tutte le spese inserite, ordinate per data. Ogni riga mostra le seguenti informazioni:
-
-- Utente
-- Data
-- Importo
-- Esercente
-- Ricevuta (se presente)
-
-Puoi eliminare una spesa cliccando sul pulsante "Elimina" nella riga corrispondente.
-
-### Caricamento della ricevuta
-
-Se non hai caricato una ricevuta al momento dell'inserimento della spesa, puoi farlo in seguito:
-
-1. Clicca sul pulsante "Carica" nella colonna "Ricevuta" della spesa desiderata.
-2. Seleziona l'immagine della ricevuta e clicca su "Carica".
-
-### Visualizzazione del riepilogo
-
-1. Clicca su "Riepilogo" nella parte inferiore della pagina.
-2. La pagina di riepilogo mostra le spese totali per ogni utente, raggruppate per mese. Ogni mese è colorato con un colore pastello diverso per una visualizzazione più chiara.
-
-## Contatti
-
-Per qualsiasi domanda o problema, puoi contattare Mauro Soligo all'indirizzo email: mauro.soligo@katodo.com
+Il repository è pubblico: database, ricevute, indirizzi e password non vanno mai committati. La
+configurazione locale sta in file `.env` o `*.local.json`, ignorati da git.
 
 ## Licenza
 
-Questo progetto è distribuito sotto la licenza GPLv3. Consulta il file `LICENSE` per ulteriori dettagli.
-
+GPLv3.
