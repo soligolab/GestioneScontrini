@@ -98,7 +98,8 @@ async function cacheNomi(collezione: string) {
 	return new Map((await tutti(collezione)).map((r) => [r.nome!.toLocaleLowerCase('it'), r.id]));
 }
 
-const TAVOLOZZA = ['#0f766e', '#2563eb', '#9333ea', '#db2777', '#ea580c', '#ca8a04', '#16a34a', '#0891b2'];
+// le stesse tinte dei grafici dell'app (web/src/lib/grafici/palette.ts), nello stesso ordine
+const TAVOLOZZA = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
 const colore = (i: number) => TAVOLOZZA[i % TAVOLOZZA.length];
 
 async function importa() {
@@ -122,7 +123,7 @@ async function importa() {
 			attiva: true
 		});
 		const categoria = voce.categoria
-			? await trovaOCrea('categorie', categorie, voce.categoria, { colore: colore(categorie.size + 3) })
+			? await trovaOCrea('categorie', categorie, voce.categoria, { colore: colore(categorie.size) })
 			: '';
 		const nomeEsercente = mapping.esercenti[r.merchant] ?? r.merchant.trim();
 		const esercente = await trovaOCrea('esercenti', esercenti, nomeEsercente);

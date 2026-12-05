@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { eurosToCents, formatCents, parseAmountToCents } from './money';
+import {
+	eurosToCents,
+	formatCents,
+	formatEuroTondi,
+	formatPercent,
+	parseAmountToCents
+} from './money';
 
 describe('parseAmountToCents', () => {
 	it.each([
@@ -37,5 +43,11 @@ describe('eurosToCents', () => {
 	it('arrotonda i float della v1', () => {
 		expect(eurosToCents(19.99)).toBe(1999);
 		expect(eurosToCents(0.1 + 0.2)).toBe(30);
+	});
+
+	it('formatta euro tondi e percentuali', () => {
+		expect(formatEuroTondi(123_456, 'it')).toBe('1235\u00a0€');
+		expect(formatEuroTondi(1_234_567, 'it')).toBe('12.346\u00a0€');
+		expect(formatPercent(0.462, 'it')).toBe('46%');
 	});
 });

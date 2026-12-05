@@ -47,6 +47,22 @@ export function formatCents(cents: number, locale = 'it', currency = 'EUR'): str
 	return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(cents / 100);
 }
 
+/** Importo arrotondato all'euro, per assi e totali grandi: "1.235 €". */
+export function formatEuroTondi(cents: number, locale = 'it', currency = 'EUR'): string {
+	return new Intl.NumberFormat(locale, {
+		style: 'currency',
+		currency,
+		maximumFractionDigits: 0
+	}).format(Math.round(cents / 100));
+}
+
+/** Quota come percentuale intera: 0.462 → "46%". */
+export function formatPercent(quota: number, locale = 'it'): string {
+	return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(
+		quota
+	);
+}
+
 /** Converte un importo in euro (float, come nella v1) in centesimi. */
 export function eurosToCents(euros: number): number {
 	return Math.round(euros * 100);

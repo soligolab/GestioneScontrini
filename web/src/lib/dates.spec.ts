@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { formatDay, formatMonth, fromYmd, toYmd, todayYmd, ymdLocale } from './dates';
+import {
+	formatDay,
+	formatMonth,
+	formatMonthShort,
+	fromYmd,
+	toYmd,
+	todayYmd,
+	ymdLocale
+} from './dates';
 
 describe('date delle spese', () => {
 	it('andata e ritorno senza spostamenti di fuso', () => {
@@ -16,6 +24,8 @@ describe('date delle spese', () => {
 		expect(formatDay('2026-12-05', 'it')).toBe('5 dic 2026');
 		expect(formatMonth('2026-12', 'it')).toBe('dicembre 2026');
 		expect(formatMonth('2026-12', 'en')).toBe('December 2026');
+		expect(formatMonthShort('2026-03', 'it')).toBe('mar');
+		expect(formatMonthShort('2026-01', 'fr')).toBe('janv');
 	});
 
 	it('ricava il giorno locale da un istante di PocketBase', () => {

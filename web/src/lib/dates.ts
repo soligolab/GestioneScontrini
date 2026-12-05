@@ -43,6 +43,13 @@ export function formatDay(ymd: string, locale: string): string {
 }
 
 /** "2026-12" → "dicembre 2026" (it) */
+/** "2024-03" → "mar" (senza il punto finale che alcune lingue aggiungono). */
+export function formatMonthShort(ym: string, locale: string): string {
+	return new Intl.DateTimeFormat(locale, { month: 'short' })
+		.format(localDate(`${ym}-01`))
+		.replace(/\.$/, '');
+}
+
 export function formatMonth(ym: string, locale: string): string {
 	return new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' }).format(
 		localDate(`${ym}-01`)

@@ -1,5 +1,6 @@
 import { pb } from './pb.js';
 import type { Categoria, Esercente, Persona, Spesa, Utente } from './types.js';
+import { SERIE } from './grafici/palette.js';
 
 const EXPAND = 'persona,categoria,esercente,inserita_da';
 
@@ -77,18 +78,7 @@ export function seguiModifiche(collezioni: string[], aggiorna: () => void, attes
 	};
 }
 
-const TAVOLOZZA = [
-	'#0f766e',
-	'#2563eb',
-	'#9333ea',
-	'#db2777',
-	'#ea580c',
-	'#ca8a04',
-	'#16a34a',
-	'#0891b2',
-	'#4f46e5',
-	'#be123c'
-];
+const TAVOLOZZA = SERIE.map((s) => s.chiaro);
 
 /** Colore stabile ricavato dal nome, per persone e categorie create al volo. */
 export function coloreDa(nome: string): string {
