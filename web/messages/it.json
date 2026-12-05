@@ -57,5 +57,16 @@
 	"error_saving": "Salvataggio non riuscito: {error}",
 	"file_too_large": "«{name}» supera i 15 MB.",
 	"back": "Indietro",
-	"expenses_count_one": "1 spesa"
+	"expenses_count_one": "1 spesa",
+	"inserted_by": "Inserita da {name} il {date}",
+	"settings_family": "Famiglia",
+	"family_text": "Tutti gli account della famiglia condividono le stesse spese, dal telefono e dal PC, e vedono subito le modifiche degli altri.",
+	"settings_your_name": "Il tuo nome",
+	"settings_who_are_you": "Chi sei tra le persone",
+	"settings_who_hint": "Viene proposta nelle nuove spese.",
+	"none_option": "— nessuna —",
+	"family_accounts": "Account",
+	"you": "tu",
+	"family_add_hint": "I nuovi account si creano dal pannello di amministrazione del server.",
+	"saved": "Salvato"
 }

@@ -9,6 +9,13 @@ export function toYmd(pbDate: string): string {
 	return pbDate.slice(0, 10);
 }
 
+/** Data locale (fuso del dispositivo) di un istante PocketBase come `created`: "2026-12-05 23:30:00.000Z" → "2026-12-06" in Italia. */
+export function ymdLocale(pbDateTime: string): string {
+	const d = new Date(pbDateTime.replace(' ', 'T'));
+	const due = (n: number) => String(n).padStart(2, '0');
+	return `${d.getFullYear()}-${due(d.getMonth() + 1)}-${due(d.getDate())}`;
+}
+
 /** "2026-12-05" → "2026-12-05 00:00:00.000Z" */
 export function fromYmd(ymd: string): string {
 	if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) throw new Error(`Data non valida: ${ymd}`);

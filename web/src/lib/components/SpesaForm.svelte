@@ -67,8 +67,13 @@
 
 	onMount(() => {
 		if (!persona) {
+			// prima la persona legata al proprio account, poi l'ultima usata su questo dispositivo
+			const esiste = (id: string | null | undefined): id is string =>
+				!!id && persone.some((p) => p.id === id);
+			const mia = auth.user?.persona;
 			const ultima = localStorage.getItem(ULTIMA_PERSONA);
-			if (ultima && persone.some((p) => p.id === ultima)) persona = ultima;
+			if (esiste(mia)) persona = mia;
+			else if (esiste(ultima)) persona = ultima;
 			else if (persone.length === 1) persona = persone[0].id;
 		}
 		if (esistenti.length) void tokenFile().then((t) => (token = t));

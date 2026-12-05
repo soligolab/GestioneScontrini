@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDay, formatMonth, fromYmd, toYmd, todayYmd } from './dates';
+import { formatDay, formatMonth, fromYmd, toYmd, todayYmd, ymdLocale } from './dates';
 
 describe('date delle spese', () => {
 	it('andata e ritorno senza spostamenti di fuso', () => {
@@ -16,5 +16,11 @@ describe('date delle spese', () => {
 		expect(formatDay('2026-12-05', 'it')).toBe('5 dic 2026');
 		expect(formatMonth('2026-12', 'it')).toBe('dicembre 2026');
 		expect(formatMonth('2026-12', 'en')).toBe('December 2026');
+	});
+
+	it('ricava il giorno locale da un istante di PocketBase', () => {
+		expect(ymdLocale('2026-12-05 12:00:00.000Z')).toBe('2026-12-05');
+		const sera = new Date(2026, 11, 5, 23, 30); // le 23:30 locali restano il 5 anche se in UTC è già il 6
+		expect(ymdLocale(sera.toISOString().replace('T', ' '))).toBe('2026-12-05');
 	});
 });

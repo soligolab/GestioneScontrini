@@ -1,10 +1,13 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { invalidate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { formatCents } from '#lib/money.js';
 	import { formatMonth } from '#lib/dates.js';
 	import { corrisponde, raggruppaPerMese } from '#lib/aggregazioni.js';
+	import { seguiModifiche } from '#lib/data.js';
 	import SpesaRiga from '#lib/components/SpesaRiga.svelte';
 	import Search from '@lucide/svelte/icons/search';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -12,6 +15,14 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
+
+	// le spese inserite da un familiare, o da un altro dispositivo, compaiono senza ricaricare
+	onMount(() =>
+		seguiModifiche(
+			['spese', 'persone', 'categorie', 'esercenti'],
+			() => void invalidate('app:spese')
+		)
+	);
 
 	let cerca = $state('');
 	let persona = $state('');

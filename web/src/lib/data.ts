@@ -1,7 +1,7 @@
 import { pb } from './pb.js';
-import type { Categoria, Esercente, Persona, Spesa } from './types.js';
+import type { Categoria, Esercente, Persona, Spesa, Utente } from './types.js';
 
-const EXPAND = 'persona,categoria,esercente';
+const EXPAND = 'persona,categoria,esercente,inserita_da';
 
 /** Tutte le spese, dalla più recente. Sono poche centinaia l'anno: si filtrano nel browser. */
 export function elencoSpese(): Promise<Spesa[]> {
@@ -38,6 +38,44 @@ export const creaCategoria = (nome: string) =>
 	pb.collection('categorie').create<Categoria>({ nome, colore: coloreDa(nome) });
 export const creaEsercente = (nome: string, extra: Partial<Esercente> = {}) =>
 	pb.collection('esercenti').create<Esercente>({ nome, ...extra });
+
+// --- Famiglia: un database condiviso, un account per familiare ---
+export const famiglia = () => pb.collection('users').getFullList<Utente>({ sort: 'name,created' });
+
+/** Aggiorna il proprio account; l'SDK allinea da solo la sessione (e quindi `auth.user`). */
+export const aggiornaProfilo = (id: string, dati: Partial<Pick<Utente, 'name' | 'persona'>>) =>
+	pb.collection('users').update<Utente>(id, dati);
+
+/** Nome da mostrare per un account: le email degli altri familiari non sono visibili. */
+export const nomeUtente = (u: Partial<Utente> | undefined) =>
+	u?.name?.trim() || u?.email?.split('@')[0] || '';
+
+/**
+ * Avvisa quando un familiare (o un altro dispositivo) cambia i dati: `aggiorna` viene chiamata una sola
+ * volta per ogni raffica di modifiche. Restituisce la funzione che chiude l'ascolto.
+ */
+export function seguiModifiche(collezioni: string[], aggiorna: () => void, attesaMs = 300) {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	let chiuso = false;
+	const chiusure: (() => Promise<void>)[] = [];
+	const evento = () => {
+		clearTimeout(timer);
+		timer = setTimeout(aggiorna, attesaMs);
+	};
+	for (const c of collezioni) {
+		pb.collection(c)
+			.subscribe('*', evento)
+			.then((chiudi) => (chiuso ? void chiudi() : chiusure.push(chiudi)))
+			.catch(() => {
+				/* senza tempo reale l'app funziona lo stesso: i dati si aggiornano alla prossima apertura */
+			});
+	}
+	return () => {
+		chiuso = true;
+		clearTimeout(timer);
+		for (const chiudi of chiusure) void chiudi();
+	};
+}
 
 const TAVOLOZZA = [
 	'#0f766e',

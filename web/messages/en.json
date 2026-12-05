@@ -57,5 +57,16 @@
 	"error_saving": "Could not save: {error}",
 	"file_too_large": "“{name}” is larger than 15 MB.",
 	"back": "Back",
-	"expenses_count_one": "1 expense"
+	"expenses_count_one": "1 expense",
+	"inserted_by": "Added by {name} on {date}",
+	"settings_family": "Family",
+	"family_text": "All family accounts share the same expenses, from phone and computer, and see each other's changes right away.",
+	"settings_your_name": "Your name",
+	"settings_who_are_you": "Which person are you",
+	"settings_who_hint": "Suggested for new expenses.",
+	"none_option": "— none —",
+	"family_accounts": "Accounts",
+	"you": "you",
+	"family_add_hint": "New accounts are created from the server's admin panel.",
+	"saved": "Saved"
 }

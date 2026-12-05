@@ -57,5 +57,16 @@
 	"error_saving": "No se pudo guardar: {error}",
 	"file_too_large": "«{name}» supera los 15 MB.",
 	"back": "Atrás",
-	"expenses_count_one": "1 gasto"
+	"expenses_count_one": "1 gasto",
+	"inserted_by": "Añadido por {name} el {date}",
+	"settings_family": "Familia",
+	"family_text": "Todas las cuentas de la familia comparten los mismos gastos, desde el móvil y el ordenador, y ven al instante los cambios de los demás.",
+	"settings_your_name": "Tu nombre",
+	"settings_who_are_you": "Quién eres entre las personas",
+	"settings_who_hint": "Se propone en los gastos nuevos.",
+	"none_option": "— ninguna —",
+	"family_accounts": "Cuentas",
+	"you": "tú",
+	"family_add_hint": "Las cuentas nuevas se crean desde el panel de administración del servidor.",
+	"saved": "Guardado"
 }

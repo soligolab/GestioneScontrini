@@ -57,5 +57,16 @@
 	"error_saving": "Échec de l'enregistrement : {error}",
 	"file_too_large": "« {name} » dépasse 15 Mo.",
 	"back": "Retour",
-	"expenses_count_one": "1 dépense"
+	"expenses_count_one": "1 dépense",
+	"inserted_by": "Ajoutée par {name} le {date}",
+	"settings_family": "Famille",
+	"family_text": "Tous les comptes de la famille partagent les mêmes dépenses, depuis le téléphone et l'ordinateur, et voient tout de suite les modifications des autres.",
+	"settings_your_name": "Votre nom",
+	"settings_who_are_you": "Quelle personne êtes-vous",
+	"settings_who_hint": "Proposée pour les nouvelles dépenses.",
+	"none_option": "— aucune —",
+	"family_accounts": "Comptes",
+	"you": "vous",
+	"family_add_hint": "Les nouveaux comptes se créent depuis le panneau d'administration du serveur.",
+	"saved": "Enregistré"
 }

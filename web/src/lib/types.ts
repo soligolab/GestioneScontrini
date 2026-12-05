@@ -7,6 +7,8 @@ export interface Utente extends RecordModel {
 	email: string;
 	name?: string;
 	lingua?: Lingua | '';
+	/** la persona che corrisponde a questo account: proposta nelle nuove spese */
+	persona?: string;
 }
 
 export interface Persona extends RecordModel {
@@ -43,5 +45,6 @@ export interface Spesa extends RecordModel {
 		persona?: Persona;
 		categoria?: Categoria;
 		esercente?: Esercente;
+		inserita_da?: Utente;
 	};
 }

@@ -6,7 +6,17 @@ import { join } from 'node:path';
 
 export const PB_PORT = 8097;
 export const PB_URL = `http://127.0.0.1:${PB_PORT}`;
-export const UTENTE = { email: 'prova@example.test', password: 'password-di-prova-123' };
+export const UTENTE = {
+	email: 'prova@example.test',
+	password: 'password-di-prova-123',
+	name: 'Prova'
+};
+/** un secondo familiare, per provare il database condiviso */
+export const UTENTE2 = {
+	email: 'bruno@example.test',
+	password: 'password-di-bruno-123',
+	name: 'Bruno'
+};
 const ADMIN = { email: 'admin@example.test', password: 'admin-password-123' };
 
 const SERVER_DIR = join(import.meta.dirname, '..', '..', 'server');
@@ -40,12 +50,14 @@ export async function avviaPocketBase(): Promise<() => void> {
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ identity: ADMIN.email, password: ADMIN.password })
 	}).then((r) => r.json() as Promise<{ token: string }>);
-	const res = await fetch(`${PB_URL}/api/collections/users/records`, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json', Authorization: auth.token },
-		body: JSON.stringify({ ...UTENTE, passwordConfirm: UTENTE.password, lingua: 'it' })
-	});
-	if (!res.ok) throw new Error(`creazione utente di prova: ${res.status} ${await res.text()}`);
+	for (const u of [UTENTE, UTENTE2]) {
+		const res = await fetch(`${PB_URL}/api/collections/users/records`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json', Authorization: auth.token },
+			body: JSON.stringify({ ...u, passwordConfirm: u.password, lingua: 'it' })
+		});
+		if (!res.ok) throw new Error(`creazione utente di prova: ${res.status} ${await res.text()}`);
+	}
 	return () => {
 		proc.kill();
 		rmSync(dir, { recursive: true, force: true });
