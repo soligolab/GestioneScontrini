@@ -2,7 +2,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 </script>
 
-<main class="mx-auto max-w-xl p-6">
-	<h1 class="text-2xl font-semibold">{m.app_title()}</h1>
-	<p class="mt-2 text-slate-600">{m.app_tagline()}</p>
-</main>
+<svelte:head><title>{m.nav_expenses()} · {m.app_title()}</title></svelte:head>
+
+<h1 class="mb-6 text-2xl font-semibold tracking-tight">{m.nav_expenses()}</h1>
+<p class="text-slate-500 dark:text-slate-400">{m.coming_soon()}</p>

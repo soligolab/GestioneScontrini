@@ -1,5 +1,25 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
 	"app_title": "Gestione Spese",
-	"app_tagline": "Le spese di casa, con gli scontrini sempre a portata di mano."
+	"app_tagline": "Le spese di casa, con gli scontrini sempre a portata di mano.",
+	"nav_expenses": "Spese",
+	"nav_summaries": "Riepiloghi",
+	"nav_analysis": "Analisi",
+	"nav_settings": "Impostazioni",
+	"nav_new_expense": "Nuova spesa",
+	"login_title": "Accedi",
+	"login_email": "Email",
+	"login_password": "Password",
+	"login_submit": "Entra",
+	"login_error": "Email o password non corretti.",
+	"error_server_unreachable": "Server non raggiungibile.",
+	"settings_language": "Lingua",
+	"settings_theme": "Tema",
+	"theme_light": "Chiaro",
+	"theme_dark": "Scuro",
+	"theme_system": "Automatico",
+	"settings_account": "Account",
+	"signed_in_as": "Accesso come {email}",
+	"logout": "Esci",
+	"coming_soon": "In costruzione."
 }

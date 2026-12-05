@@ -1,5 +1,25 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
 	"app_title": "Expense Manager",
-	"app_tagline": "Household expenses, with receipts always at hand."
+	"app_tagline": "Household expenses, with receipts always at hand.",
+	"nav_expenses": "Expenses",
+	"nav_summaries": "Summaries",
+	"nav_analysis": "Analysis",
+	"nav_settings": "Settings",
+	"nav_new_expense": "New expense",
+	"login_title": "Sign in",
+	"login_email": "Email",
+	"login_password": "Password",
+	"login_submit": "Sign in",
+	"login_error": "Wrong email or password.",
+	"error_server_unreachable": "Server unreachable.",
+	"settings_language": "Language",
+	"settings_theme": "Theme",
+	"theme_light": "Light",
+	"theme_dark": "Dark",
+	"theme_system": "Automatic",
+	"settings_account": "Account",
+	"signed_in_as": "Signed in as {email}",
+	"logout": "Sign out",
+	"coming_soon": "Under construction."
 }

@@ -1,5 +1,25 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
 	"app_title": "Gestion des Dépenses",
-	"app_tagline": "Les dépenses du foyer, avec les tickets toujours à portée de main."
+	"app_tagline": "Les dépenses du foyer, avec les tickets toujours à portée de main.",
+	"nav_expenses": "Dépenses",
+	"nav_summaries": "Synthèses",
+	"nav_analysis": "Analyse",
+	"nav_settings": "Réglages",
+	"nav_new_expense": "Nouvelle dépense",
+	"login_title": "Connexion",
+	"login_email": "E-mail",
+	"login_password": "Mot de passe",
+	"login_submit": "Se connecter",
+	"login_error": "E-mail ou mot de passe incorrect.",
+	"error_server_unreachable": "Serveur injoignable.",
+	"settings_language": "Langue",
+	"settings_theme": "Thème",
+	"theme_light": "Clair",
+	"theme_dark": "Sombre",
+	"theme_system": "Automatique",
+	"settings_account": "Compte",
+	"signed_in_as": "Connecté en tant que {email}",
+	"logout": "Se déconnecter",
+	"coming_soon": "En construction."
 }

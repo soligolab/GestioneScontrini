@@ -1,5 +1,25 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
 	"app_title": "Gestión de Gastos",
-	"app_tagline": "Los gastos de casa, con los tickets siempre a mano."
+	"app_tagline": "Los gastos de casa, con los tickets siempre a mano.",
+	"nav_expenses": "Gastos",
+	"nav_summaries": "Resúmenes",
+	"nav_analysis": "Análisis",
+	"nav_settings": "Ajustes",
+	"nav_new_expense": "Nuevo gasto",
+	"login_title": "Iniciar sesión",
+	"login_email": "Correo electrónico",
+	"login_password": "Contraseña",
+	"login_submit": "Entrar",
+	"login_error": "Correo o contraseña incorrectos.",
+	"error_server_unreachable": "Servidor no disponible.",
+	"settings_language": "Idioma",
+	"settings_theme": "Tema",
+	"theme_light": "Claro",
+	"theme_dark": "Oscuro",
+	"theme_system": "Automático",
+	"settings_account": "Cuenta",
+	"signed_in_as": "Sesión iniciada como {email}",
+	"logout": "Cerrar sesión",
+	"coming_soon": "En construcción."
 }
