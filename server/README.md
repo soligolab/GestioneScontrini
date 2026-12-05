@@ -17,11 +17,13 @@ poi gli account della famiglia dal pannello (collezione `users`): la registrazio
 
 | Collezione | Campi principali |
 |---|---|
-| `users` | account della famiglia, `lingua` |
+| `users` | un account per familiare: `name`, `lingua`, `persona` (chi è, proposta nel modulo) |
 | `persone` | `nome`, `colore`, `attiva` |
 | `categorie` | `nome`, `colore`, `icona` |
 | `esercenti` | `nome`, `piva`, `categoria_predefinita` |
 | `spese` | `data`, `importo_cent` (intero), `persona`, `categoria`, `esercente`, `descrizione`, `ricevute` (file protetti), `testo_ocr`, `inserita_da` |
 
-Tutti gli utenti autenticati vedono e modificano i dati di famiglia; `inserita_da` deve essere chi inserisce
-la spesa e non si può cambiare dopo.
+Il database è uno solo, condiviso da tutta la famiglia, dal telefono e dal PC. Tutti gli utenti autenticati
+vedono e modificano i dati di famiglia e vedono i nomi degli altri account (le email restano nascoste);
+ognuno modifica solo il proprio account. `inserita_da` deve essere chi inserisce la spesa e non si può
+cambiare dopo.

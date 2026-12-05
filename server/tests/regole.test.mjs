@@ -1,5 +1,5 @@
 // Test delle regole di accesso dello schema: avvia un PocketBase temporaneo con le migrazioni del repo.
-// Uso: node --test server/tests/   (serve il binario: server/fetch-pocketbase.sh)
+// Uso: node --test "server/tests/*.test.mjs"   (serve il binario: server/fetch-pocketbase.sh)
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
@@ -66,7 +66,7 @@ before(async () => {
 		const password = `${nome}-password-123`;
 		const r = await api('POST', '/api/collections/users/records', {
 			token: adminToken,
-			body: { email, password, passwordConfirm: password, lingua: 'it' }
+			body: { email, password, passwordConfirm: password, lingua: 'it', name: nome }
 		});
 		assert.equal(r.status, 200, JSON.stringify(r.json));
 		const auth = await login('users', email, password);
@@ -174,4 +174,31 @@ test('importo_cent accetta solo interi', async () => {
 		body: { data: '2026-12-05', importo_cent: 12.5, persona, esercente, inserita_da: anna.id }
 	});
 	assert.notEqual(r.status, 200);
+});
+
+test('i familiari vedono i nomi degli altri account ma non le email', async () => {
+	const { anna, bruno } = utenti;
+	const r = await api('GET', '/api/collections/users/records', { token: bruno.token });
+	assert.equal(r.status, 200);
+	const a = r.json.items.find((u) => u.id === anna.id);
+	assert.equal(a?.name, 'anna');
+	assert.equal(a?.email, undefined);
+	const anonimo = await api('GET', `/api/collections/users/records/${anna.id}`);
+	assert.notEqual(anonimo.status, 200);
+});
+
+test('ognuno sceglie la propria persona, non quella degli altri', async () => {
+	const { anna, bruno } = utenti;
+	const { persona } = await creaAnagrafiche(anna.token);
+	const mia = await api('PATCH', `/api/collections/users/records/${anna.id}`, {
+		token: anna.token,
+		body: { persona }
+	});
+	assert.equal(mia.status, 200, JSON.stringify(mia.json));
+	assert.equal(mia.json.persona, persona);
+	const altrui = await api('PATCH', `/api/collections/users/records/${anna.id}`, {
+		token: bruno.token,
+		body: { persona: '' }
+	});
+	assert.notEqual(altrui.status, 200);
 });
