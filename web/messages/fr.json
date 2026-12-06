@@ -109,5 +109,14 @@
 	"analysis_average": "Moyenne par dépense",
 	"analysis_none": "Aucune dépense avec ces filtres.",
 	"show_more": "Afficher {count} de plus",
-	"remove_item": "Retirer {name}"
+	"remove_item": "Retirer {name}",
+	"export_receipts": "Tickets joints",
+	"export_csv": "CSV",
+	"export_pdf": "PDF",
+	"export_title": "Dépenses",
+	"export_label": "Exporter",
+	"export_all": "Toutes les dépenses",
+	"export_printed": "Imprimé le {date}",
+	"export_page": "Page {page} sur {pages}",
+	"export_error": "Impossible de créer le fichier."
 }

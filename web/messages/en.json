@@ -109,5 +109,14 @@
 	"analysis_average": "Average per expense",
 	"analysis_none": "No expenses match these filters.",
 	"show_more": "Show {count} more",
-	"remove_item": "Remove {name}"
+	"remove_item": "Remove {name}",
+	"export_receipts": "Attached receipts",
+	"export_csv": "CSV",
+	"export_pdf": "PDF",
+	"export_title": "Expenses",
+	"export_label": "Export",
+	"export_all": "All expenses",
+	"export_printed": "Printed on {date}",
+	"export_page": "Page {page} of {pages}",
+	"export_error": "The file could not be created."
 }

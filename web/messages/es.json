@@ -109,5 +109,14 @@
 	"analysis_average": "Media por gasto",
 	"analysis_none": "Ningún gasto con estos filtros.",
 	"show_more": "Mostrar {count} más",
-	"remove_item": "Quitar {name}"
+	"remove_item": "Quitar {name}",
+	"export_receipts": "Tiques adjuntos",
+	"export_csv": "CSV",
+	"export_pdf": "PDF",
+	"export_title": "Gastos",
+	"export_label": "Exportar",
+	"export_all": "Todos los gastos",
+	"export_printed": "Impreso el {date}",
+	"export_page": "Página {page} de {pages}",
+	"export_error": "No se pudo crear el archivo."
 }

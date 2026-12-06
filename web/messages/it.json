@@ -109,5 +109,14 @@
 	"analysis_average": "Media per spesa",
 	"analysis_none": "Nessuna spesa con questi filtri.",
 	"show_more": "Mostra altre {count}",
-	"remove_item": "Togli {name}"
+	"remove_item": "Togli {name}",
+	"export_receipts": "Scontrini allegati",
+	"export_csv": "CSV",
+	"export_pdf": "PDF",
+	"export_title": "Spese",
+	"export_label": "Esporta",
+	"export_all": "Tutte le spese",
+	"export_printed": "Stampato il {date}",
+	"export_page": "Pagina {page} di {pages}",
+	"export_error": "Non è stato possibile creare il file."
 }
