@@ -48,3 +48,13 @@ export interface Spesa extends RecordModel {
 		inserita_da?: Utente;
 	};
 }
+
+/** I campi modificabili di una persona, categoria o esercente (pagina delle anagrafiche). */
+export interface VoceModificabile {
+	id: string;
+	nome: string;
+	colore?: string;
+	attiva?: boolean;
+	piva?: string;
+	categoria_predefinita?: string;
+}

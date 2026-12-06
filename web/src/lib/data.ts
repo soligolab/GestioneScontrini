@@ -41,6 +41,14 @@ export const creaEsercente = (nome: string, extra: Partial<Esercente> = {}) =>
 	pb.collection('esercenti').create<Esercente>({ nome, ...extra });
 
 // --- Gestione delle anagrafiche ---
+/** Solo i riferimenti e gli importi delle spese: per contare quante ne ha ogni voce. */
+export const riferimentiSpese = () =>
+	pb
+		.collection('spese')
+		.getFullList<
+			Pick<Spesa, 'id' | 'data' | 'importo_cent' | 'persona' | 'categoria' | 'esercente'>
+		>({ fields: 'id,data,importo_cent,persona,categoria,esercente', batch: 1000 });
+
 export type TipoAnagrafica = 'persone' | 'categorie' | 'esercenti';
 type VoceAnagrafica = Persona | Categoria | Esercente;
 

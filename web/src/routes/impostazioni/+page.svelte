@@ -7,6 +7,9 @@
 	import { aggiornaProfilo, nomeUtente } from '#lib/data.js';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import Users from '@lucide/svelte/icons/users';
+	import Tags from '@lucide/svelte/icons/tags';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import { resolve } from '$app/paths';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -145,6 +148,18 @@
 		</ul>
 		<p class="mt-2 text-xs text-slate-500 dark:text-slate-400">{m.family_add_hint()}</p>
 	</section>
+
+	<a
+		href={resolve('/impostazioni/anagrafiche')}
+		class="flex items-center gap-3 card p-5 transition hover:border-brand-300 dark:hover:border-brand-800"
+	>
+		<Tags class="size-5 shrink-0 text-brand-600 dark:text-brand-400" />
+		<span class="min-w-0 flex-1">
+			<span class="block font-semibold">{m.registry_title()}</span>
+			<span class="block text-sm text-slate-500 dark:text-slate-400">{m.registry_link_text()}</span>
+		</span>
+		<ChevronRight class="size-5 shrink-0 text-slate-400" />
+	</a>
 
 	<section class="flex flex-wrap items-center justify-between gap-3 card p-5">
 		<div>
