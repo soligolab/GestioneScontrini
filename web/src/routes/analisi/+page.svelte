@@ -25,6 +25,9 @@
 	import Segmenti from '#lib/grafici/Segmenti.svelte';
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+	import FileSpreadsheet from '@lucide/svelte/icons/file-spreadsheet';
+	import FileText from '@lucide/svelte/icons/file-text';
+	import { csv, descriviFiltri, nomeFile, righeExport, scarica } from '#lib/export.js';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -97,6 +100,31 @@
 			return { id: v.chiave, nome: p?.nome ?? '—', valore: v.totale_cent, colore: p?.colore };
 		})
 	);
+
+	// --- export: esattamente i risultati, nell'ordine scelto ---
+	let esportando = $state<'' | 'csv' | 'pdf'>('');
+	let erroreExport = $state('');
+
+	async function esporta(formato: 'csv' | 'pdf') {
+		esportando = formato;
+		erroreExport = '';
+		try {
+			const righe = righeExport(risultati);
+			if (formato === 'csv') {
+				scarica(new Blob([csv(righe, loc)], { type: 'text/csv;charset=utf-8' }), nomeFile('csv'));
+			} else {
+				// pdfmake e i suoi font si caricano solo adesso
+				const { creaPdf } = await import('#lib/export-pdf.js');
+				const filtriInParole = descriviFiltri(filtri, data, loc);
+				scarica(await creaPdf({ righe, filtri: filtriInParole, locale: loc }), nomeFile('pdf'));
+			}
+		} catch (e) {
+			console.error(e);
+			erroreExport = m.export_error();
+		} finally {
+			esportando = '';
+		}
+	}
 </script>
 
 <svelte:head><title>{m.nav_analysis()} · {m.app_title()}</title></svelte:head>
@@ -194,6 +222,27 @@
 
 	<div class="min-w-0 space-y-4">
 		<section class="card p-4 md:p-5">
+			<div class="mb-3 flex items-center justify-end gap-2">
+				<span class="mr-auto text-sm text-slate-500 dark:text-slate-400">{m.export_label()}</span>
+				<button
+					type="button"
+					class="btn-secondary px-3 py-1.5"
+					disabled={!risultati.length || esportando !== ''}
+					onclick={() => esporta('csv')}
+				>
+					<FileSpreadsheet class="size-4" />{m.export_csv()}
+				</button>
+				<button
+					type="button"
+					class="btn-secondary px-3 py-1.5"
+					disabled={!risultati.length || esportando !== ''}
+					aria-busy={esportando === 'pdf'}
+					onclick={() => esporta('pdf')}
+				>
+					<FileText class="size-4" />{esportando === 'pdf' ? m.loading() : m.export_pdf()}
+				</button>
+			</div>
+			{#if erroreExport}<p class="mb-3 text-sm text-red-600" role="alert">{erroreExport}</p>{/if}
 			<div class="flex flex-wrap items-end gap-x-8 gap-y-3">
 				<div>
 					<div class="text-sm text-slate-500 dark:text-slate-400">{m.total()}</div>
