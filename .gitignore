@@ -34,6 +34,8 @@ web/android/app/release/
 *.sqlite
 uploads/
 tools/migrate/data/
+tools/scontrini/foto/
+tools/scontrini/testo/
 
 # --- Residui della v1 Flask nella cartella di lavoro ---
 __pycache__/
