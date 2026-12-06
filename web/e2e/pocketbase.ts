@@ -34,7 +34,9 @@ export async function avviaPocketBase(): Promise<() => void> {
 		'--dir',
 		join(dir, 'pb_data'),
 		'--migrationsDir',
-		join(SERVER_DIR, 'pb_migrations')
+		join(SERVER_DIR, 'pb_migrations'),
+		'--hooksDir',
+		join(SERVER_DIR, 'pb_hooks')
 	];
 	execFileSync(join(SERVER_DIR, 'fetch-pocketbase.sh'), { stdio: 'ignore' });
 	execFileSync(pb, ['superuser', 'upsert', ADMIN.email, ADMIN.password, ...comuni], {

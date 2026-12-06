@@ -1,4 +1,5 @@
-// Test delle regole di accesso dello schema: avvia un PocketBase temporaneo con le migrazioni del repo.
+// Test delle regole di accesso dello schema e delle route in pb_hooks: avvia un PocketBase temporaneo con
+// le migrazioni e gli hook del repo.
 // Uso: node --test "server/tests/*.test.mjs"   (serve il binario: server/fetch-pocketbase.sh)
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -49,7 +50,14 @@ async function login(collection, email, password) {
 
 before(async () => {
 	dataDir = mkdtempSync(join(tmpdir(), 'gs-pb-test-'));
-	const common = ['--dir', join(dataDir, 'pb_data'), '--migrationsDir', join(SERVER_DIR, 'pb_migrations')];
+	const common = [
+		'--dir',
+		join(dataDir, 'pb_data'),
+		'--migrationsDir',
+		join(SERVER_DIR, 'pb_migrations'),
+		'--hooksDir',
+		join(SERVER_DIR, 'pb_hooks')
+	];
 	execFileSync(PB, ['superuser', 'upsert', ADMIN.email, ADMIN.password, ...common], { stdio: 'ignore' });
 	proc = spawn(PB, ['serve', '--http', `127.0.0.1:${PORT}`, ...common], { stdio: 'ignore' });
 	for (let i = 0; i < 50; i++) {
@@ -201,4 +209,74 @@ test('ognuno sceglie la propria persona, non quella degli altri', async () => {
 		body: { persona: '' }
 	});
 	assert.notEqual(altrui.status, 200);
+});
+
+// --- unione dei doppioni: POST /api/gs/unisci (pb_hooks/unisci.pb.js) ---
+
+const nuovo = async (token, collezione, body) => {
+	const r = await api('POST', `/api/collections/${collezione}/records`, { token, body });
+	assert.equal(r.status, 200, JSON.stringify(r.json));
+	return r.json;
+};
+const unisci = (token, body) => api('POST', '/api/gs/unisci', { token, body });
+
+test('unire due esercenti sposta le spese, completa i dati mancanti ed elimina il doppione', async () => {
+	const { anna, bruno } = utenti;
+	const { persona } = await creaAnagrafiche(anna.token);
+	const cat = await nuovo(anna.token, 'categorie', { nome: `Cat ${Math.random()}` });
+	const giusto = await nuovo(anna.token, 'esercenti', { nome: `Forno ${Math.random()}` });
+	const doppio = await nuovo(anna.token, 'esercenti', {
+		nome: `FORNO ${Math.random()}`,
+		piva: '09876543210',
+		categoria_predefinita: cat.id
+	});
+	const spesa = (esercente) =>
+		nuovo(anna.token, 'spese', {
+			data: '2026-12-05',
+			importo_cent: 100,
+			persona,
+			esercente,
+			inserita_da: anna.id
+		});
+	const [s1, s2, s3] = [await spesa(doppio.id), await spesa(doppio.id), await spesa(giusto.id)];
+
+	const r = await unisci(bruno.token, { tipo: 'esercenti', da: doppio.id, a: giusto.id });
+	assert.equal(r.status, 200, JSON.stringify(r.json));
+	assert.equal(r.json.spese, 2);
+	for (const s of [s1, s2, s3]) {
+		const v = await api('GET', `/api/collections/spese/records/${s.id}`, { token: anna.token });
+		assert.equal(v.json.esercente, giusto.id);
+	}
+	const g = await api('GET', `/api/collections/esercenti/records/${giusto.id}`, { token: anna.token });
+	assert.equal(g.json.piva, '09876543210');
+	assert.equal(g.json.categoria_predefinita, cat.id);
+	const d = await api('GET', `/api/collections/esercenti/records/${doppio.id}`, { token: anna.token });
+	assert.equal(d.status, 404);
+});
+
+test('unire due persone aggiorna anche gli account degli altri familiari', async () => {
+	const { anna, bruno } = utenti;
+	const vecchia = await nuovo(anna.token, 'persone', { nome: `Vecchia ${Math.random()}`, attiva: true });
+	const nuova = await nuovo(anna.token, 'persone', { nome: `Nuova ${Math.random()}`, attiva: true });
+	await api('PATCH', `/api/collections/users/records/${anna.id}`, {
+		token: anna.token,
+		body: { persona: vecchia.id }
+	});
+	const r = await unisci(bruno.token, { tipo: 'persone', da: vecchia.id, a: nuova.id });
+	assert.equal(r.status, 200, JSON.stringify(r.json));
+	const io = await api('GET', `/api/collections/users/records/${anna.id}`, { token: anna.token });
+	assert.equal(io.json.persona, nuova.id);
+});
+
+test("l'unione rifiuta anonimi, tipi sconosciuti e voci inesistenti, senza toccare nulla", async () => {
+	const { anna } = utenti;
+	const a = await nuovo(anna.token, 'categorie', { nome: `A ${Math.random()}` });
+	const b = await nuovo(anna.token, 'categorie', { nome: `B ${Math.random()}` });
+	assert.equal((await unisci(undefined, { tipo: 'categorie', da: a.id, a: b.id })).status, 401);
+	assert.equal((await unisci(anna.token, { tipo: 'spese', da: a.id, a: b.id })).status, 400);
+	assert.equal((await unisci(anna.token, { tipo: 'categorie', da: a.id, a: a.id })).status, 400);
+	const r = await unisci(anna.token, { tipo: 'categorie', da: a.id, a: 'inesistente1234' });
+	assert.equal(r.status, 404, JSON.stringify(r.json));
+	const ancora = await api('GET', `/api/collections/categorie/records/${a.id}`, { token: anna.token });
+	assert.equal(ancora.status, 200);
 });
