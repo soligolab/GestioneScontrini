@@ -40,6 +40,25 @@ export const creaCategoria = (nome: string) =>
 export const creaEsercente = (nome: string, extra: Partial<Esercente> = {}) =>
 	pb.collection('esercenti').create<Esercente>({ nome, ...extra });
 
+// --- Gestione delle anagrafiche ---
+export type TipoAnagrafica = 'persone' | 'categorie' | 'esercenti';
+type VoceAnagrafica = Persona | Categoria | Esercente;
+
+export const creaVoce = (tipo: TipoAnagrafica, dati: Partial<VoceAnagrafica>) =>
+	pb.collection(tipo).create<VoceAnagrafica>(dati);
+export const aggiornaVoce = (tipo: TipoAnagrafica, id: string, dati: Partial<VoceAnagrafica>) =>
+	pb.collection(tipo).update<VoceAnagrafica>(id, dati);
+export const eliminaVoce = (tipo: TipoAnagrafica, id: string) => pb.collection(tipo).delete(id);
+
+/**
+ * Unisce un doppione nella voce giusta: le spese (e gli altri riferimenti) passano ad `a`, `da` sparisce.
+ * Lo fa il server in una transazione (server/pb_hooks/unisci.pb.js). Restituisce le spese spostate.
+ */
+export const unisciVoci = (tipo: TipoAnagrafica, da: string, a: string) =>
+	pb
+		.send<{ spese: number }>('/api/gs/unisci', { method: 'POST', body: { tipo, da, a } })
+		.then((r) => r.spese);
+
 // --- Famiglia: un database condiviso, un account per familiare ---
 export const famiglia = () => pb.collection('users').getFullList<Utente>({ sort: 'name,created' });
 
