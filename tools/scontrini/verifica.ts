@@ -82,11 +82,7 @@ function scheda(d: DocumentoLetto, i: number): string {
 		v?.movimenti ?? d.movimenti.map((m) => ({ ...m, importo: euro(m.importo_cent) }));
 	const tabella = !estratto
 		? ''
-		: `<p class="${d.quadra || v ? 'ok' : 'attenzione'}">${d.movimenti.length} movimenti: ${
-				d.quadra
-					? 'la somma è quella della banca'
-					: 'la somma NON torna, ne manca o è sbagliato qualcuno'
-			}</p><table>${movimenti
+		: `<table>${movimenti
 				.map(
 					(m, j) => `<tr class="${v || d.movimenti[j]?.sicuro ? '' : 'dubbio'}">
 					<td><input type="date" data-m="data" value="${esc(m.data)}"></td>
@@ -94,12 +90,15 @@ function scheda(d: DocumentoLetto, i: number): string {
 					<td><input data-m="importo" class="num" value="${esc(m.importo)}"></td>
 					<td><button type="button" class="togli" title="Togli la riga">×</button></td></tr>`
 				)
-				.join('')}</table><button type="button" class="riga">+ riga</button>`;
+				.join(
+					''
+				)}</table><p class="somma" role="status"></p><button type="button" class="riga">+ riga</button>`;
 	return `<article data-id="${esc(d.id)}" class="${v ? v.esito : ''}">
 	<div class="foto">${d.foto
 		.map((f) => {
 			const url = `/foto/${encodeURIComponent(f.file)}?r=${f.rotazione}`;
-			return `<a href="${esc(url)}" target="_blank"><img loading="lazy" src="${esc(url)}" alt=""></a>`;
+			return `<div class="vista"><img loading="lazy" draggable="false" src="${esc(url)}" alt="">
+			<div class="zoom"><button type="button" data-z="1.5" title="Ingrandisci">+</button><button type="button" data-z="0.667" title="Rimpicciolisci">−</button><button type="button" data-z="0" title="Foto intera">⤢</button></div></div>`;
 		})
 		.join('')}</div>
 	<form><h2>${i + 1}. ${esc(d.tipo)} <small>${d.foto.length} foto</small> <b class="stato">${v ? esc(v.esito) : ''}</b></h2>
@@ -107,16 +106,66 @@ function scheda(d: DocumentoLetto, i: number): string {
 	<p><button>Giusto, salva</button> <button type="button" class="scarta">Non è una spesa</button></p></form></article>`;
 }
 
-const STILE = `body{font:16px system-ui;margin:0;background:#f1f5f9;color:#0f172a}header{padding:12px 20px;background:#0f766e;color:#fff;position:sticky;top:0}
+const STILE = `body{font:16px system-ui;margin:0;background:#f1f5f9;color:#0f172a}header{padding:12px 20px;background:#0f766e;color:#fff;position:sticky;top:0;z-index:2}
 article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;background:#fff;margin:20px;padding:16px;border-radius:12px;border-left:8px solid #f59e0b}
 article.giusto{border-color:#10b981}article.scartato{border-color:#94a3b8}article.scartato form{opacity:.6}
-.foto{display:flex;gap:8px;overflow-x:auto;max-height:80vh}.foto img{max-height:78vh;border-radius:6px}
+.foto{display:flex;gap:8px;overflow-x:auto;max-height:80vh;position:sticky;top:60px;align-self:start}
+.vista{position:relative;flex:none;align-self:start;max-width:100%;overflow:hidden;border-radius:6px;cursor:zoom-in}.vista img{display:block;max-width:100%;max-height:78vh;transform-origin:0 0;user-select:none}
+.vista.grande{cursor:grab;touch-action:none}.zoom{position:absolute;top:8px;right:8px;display:flex;gap:4px}.zoom button{width:40px;padding:6px 0;box-shadow:0 1px 4px #0006}
+.somma{position:sticky;bottom:0;background:#fff;padding:8px 0;margin:4px 0;font-variant-numeric:tabular-nums}
 label{display:grid;grid-template-columns:90px 1fr;margin:8px 0;align-items:center}input,select{font:inherit;padding:6px;border:1px solid #cbd5e1;border-radius:6px;width:100%;box-sizing:border-box}
 .dubbio input,.dubbio select{background:#fef3c7;border-color:#f59e0b}table{width:100%;border-spacing:2px}td:nth-child(1){width:150px}td:nth-child(3){width:100px}td:nth-child(4){width:30px}.num{text-align:right}
 button{font:inherit;padding:8px 14px;border:0;border-radius:8px;background:#e2e8f0;cursor:pointer}form p button:first-child{background:#0f766e;color:#fff}.ok{color:#047857}.attenzione{color:#b45309;font-weight:600}
 @media(max-width:900px){article{grid-template-columns:1fr}}`;
 
 const SCRIPT = `
+// somma delle righe confrontata col totale, aggiornata a ogni tasto
+const cent=s=>/^-?\\d+,\\d{2}$/.test(s.trim())?Number(s.trim().replace(',','')):null;
+const euro=c=>(c/100).toLocaleString('it-IT',{minimumFractionDigits:2})+' €';
+function somma(f){
+	const p=f.querySelector('.somma');if(!p)return;
+	const righe=[...f.querySelectorAll('[data-m=importo]')].map(e=>cent(e.value)),storti=righe.filter(c=>c===null).length;
+	const s=righe.reduce((a,c)=>a+(c??0),0),t=cent(f.elements.totale.value),ok=!storti&&s===t;
+	p.className='somma '+(ok?'ok':'attenzione');
+	p.textContent=righe.length+(righe.length===1?' riga':' righe')+' · somma '+euro(s)+' · '+(t===null?'totale da scrivere come 12,50':'totale '+euro(t)+' · '+(s===t?(ok?'✔ torna':'torna'):s<t?'mancano '+euro(t-s):euro(s-t)+' di troppo'))+(storti?' · importi da scrivere come 12,50: '+storti:'');
+}
+document.addEventListener('input',e=>{if(e.target.form)somma(e.target.form)});
+document.querySelectorAll('form').forEach(somma);
+
+// zoom: clic per ingrandire in quel punto, trascina per spostarti, rotella per regolare
+const stati=new WeakMap(),stato=v=>stati.get(v)??{z:1,x:0,y:0};
+function metti(v,z,x,y){
+	const i=v.querySelector('img'),w=i.offsetWidth,h=i.offsetHeight;
+	z=Math.min(12,Math.max(1,z));if(z<1.05)z=1;
+	x=Math.min(0,Math.max(w*(1-z),x));y=Math.min(0,Math.max(h*(1-z),y));
+	stati.set(v,{z,x,y});v.classList.toggle('grande',z>1);
+	i.style.transform=z>1?'translate('+x+'px,'+y+'px) scale('+z+')':'';
+	// la foto a piena risoluzione si carica solo quando serve
+	if(z>1&&!v.dataset.intera){v.dataset.intera='1';const g=new Image();g.onload=()=>{i.src=g.src};g.src=i.src+'&intera=1'}
+}
+function zoom(v,z,px,py){
+	const s=stato(v),b=v.getBoundingClientRect();px=px===undefined?b.width/2:px-b.left;py=py===undefined?b.height/2:py-b.top;
+	z=Math.min(12,Math.max(1,z));metti(v,z,px-(px-s.x)*z/s.z,py-(py-s.y)*z/s.z);
+}
+let presa=null;
+document.addEventListener('pointerdown',e=>{
+	const v=e.target.closest('.vista');if(!v||e.button||e.target.closest('.zoom'))return;
+	presa={v,...stato(v),px:e.clientX,py:e.clientY,mossa:false};v.setPointerCapture(e.pointerId);
+});
+document.addEventListener('pointermove',e=>{
+	if(!presa)return;const dx=e.clientX-presa.px,dy=e.clientY-presa.py;
+	if(Math.hypot(dx,dy)>4)presa.mossa=true;
+	if(presa.mossa&&presa.z>1)metti(presa.v,presa.z,presa.x+dx,presa.y+dy);
+});
+document.addEventListener('pointerup',e=>{
+	if(presa&&!presa.mossa)zoom(presa.v,presa.z>1?1:3,e.clientX,e.clientY);presa=null;
+});
+document.addEventListener('pointercancel',()=>{presa=null});
+document.addEventListener('wheel',e=>{
+	const v=e.target.closest('.vista');if(!v||(stato(v).z===1&&!e.ctrlKey))return;
+	e.preventDefault();zoom(v,stato(v).z*(e.deltaY<0?1.2:1/1.2),e.clientX,e.clientY);
+},{passive:false});
+
 const conta=()=>{document.querySelector('#conta').textContent=document.querySelectorAll('article.giusto,article.scartato').length+' / '+document.querySelectorAll('article').length};
 async function salva(a,esito){
 	const f=a.querySelector('form'),d={esito,id:a.dataset.id,movimenti:[]};
@@ -130,8 +179,9 @@ async function salva(a,esito){
 document.addEventListener('submit',e=>{e.preventDefault();salva(e.target.closest('article'),'giusto')});
 document.addEventListener('click',e=>{
 	if(e.target.matches('.scarta'))salva(e.target.closest('article'),'scartato');
-	if(e.target.matches('.togli'))e.target.closest('tr').remove();
-	if(e.target.matches('.riga'))e.target.previousElementSibling.insertAdjacentHTML('beforeend','<tr><td><input type="date" data-m="data"></td><td><input data-m="descrizione"></td><td><input data-m="importo" class="num"></td><td><button type="button" class="togli">×</button></td></tr>');
+	if(e.target.matches('[data-z]')){const v=e.target.closest('.vista'),k=Number(e.target.dataset.z);zoom(v,k?stato(v).z*k:1)}
+	if(e.target.matches('.togli')){const f=e.target.form;e.target.closest('tr').remove();somma(f)}
+	if(e.target.matches('.riga'))e.target.form.querySelector('table').insertAdjacentHTML('beforeend','<tr><td><input type="date" data-m="data"></td><td><input data-m="descrizione"></td><td><input data-m="importo" class="num"></td><td><button type="button" class="togli" title="Togli la riga">×</button></td></tr>'),somma(e.target.form);
 });conta();`;
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
@@ -161,7 +211,7 @@ const server = createServer(async (req, res) => {
 		const letti = elenco();
 		if (req.method === 'GET' && url.pathname === '/') {
 			const pagina = `<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Verifica scontrini</title><style>${STILE}</style>
-<header>Verificati <b id="conta"></b> · in giallo i campi da controllare</header>
+<header>Verificati <b id="conta"></b> · in giallo i campi da controllare · clic sulla foto per ingrandire, trascina per spostarti, rotella per regolare</header>
 <datalist id="noti">${noti.map((e) => `<option value="${esc(e.nome)}">`).join('')}</datalist>
 ${letti.map(scheda).join('')}<script>${SCRIPT}</script></html>`;
 			return rispondi(200, 'text/html; charset=utf-8', pagina);
@@ -175,7 +225,8 @@ ${letti.map(scheda).join('')}<script>${SCRIPT}</script></html>`;
 				'convert',
 				[
 					...[join(archivio, 'foto', foto.file), '-auto-orient', '-rotate', String(foto.rotazione)],
-					...['-resize', '2000x2000>', '-strip', '-quality', '85', 'jpg:-']
+					...(url.searchParams.has('intera') ? [] : ['-resize', '2000x2000>']),
+					...['-strip', '-quality', '85', 'jpg:-']
 				],
 				{ encoding: 'buffer', maxBuffer: 1 << 26 }
 			);
