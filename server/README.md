@@ -21,7 +21,8 @@ poi gli account della famiglia dal pannello (collezione `users`): la registrazio
 | `persone` | `nome`, `colore`, `attiva` |
 | `categorie` | `nome`, `colore`, `icona` |
 | `esercenti` | `nome`, `piva`, `categoria_predefinita` |
-| `spese` | `data`, `importo_cent` (intero), `persona`, `categoria`, `esercente`, `descrizione`, `ricevute` (file protetti), `testo_ocr`, `inserita_da` |
+| `fondi` | `nome`, `colore`, `persona` (intestatario, vuoto = di tutti): da dove escono i soldi |
+| `spese` | `data`, `importo_cent` (intero), `persona`, `categoria`, `esercente`, `fondo` (facoltativo), `descrizione`, `ricevute` (file protetti), `testo_ocr`, `inserita_da` |
 
 Il database è uno solo, condiviso da tutta la famiglia, dal telefono e dal PC. Tutti gli utenti autenticati
 vedono e modificano i dati di famiglia e vedono i nomi degli altri account (le email restano nascoste);
@@ -32,4 +33,4 @@ cambiare dopo.
 
 | Route | Cosa fa |
 |---|---|
-| `POST /api/gs/unisci` `{ tipo, da, a }` | unisce due doppioni (`tipo`: `esercenti`, `categorie` o `persone`): sposta su `a` tutto ciò che punta a `da` (spese, categoria predefinita degli esercenti, persona degli account), copia su `a` i dati che mancano (P.IVA, colore…) ed elimina `da`. Una sola transazione; solo per utenti autenticati. |
+| `POST /api/gs/unisci` `{ tipo, da, a }` | unisce due doppioni (`tipo`: `esercenti`, `categorie`, `persone` o `fondi`): sposta su `a` tutto ciò che punta a `da` (spese, categoria predefinita degli esercenti, persona degli account), copia su `a` i dati che mancano (P.IVA, colore…) ed elimina `da`. Una sola transazione; solo per utenti autenticati. |

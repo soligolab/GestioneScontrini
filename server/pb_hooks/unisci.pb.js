@@ -1,6 +1,6 @@
 /// <reference path="../pb_data/types.d.ts" />
 
-// POST /api/gs/unisci  { tipo: "esercenti" | "categorie" | "persone", da: id, a: id }
+// POST /api/gs/unisci  { tipo: "esercenti" | "categorie" | "persone" | "fondi", da: id, a: id }
 //
 // Unisce due doppioni: tutto ciò che punta a "da" passa ad "a", poi "da" viene eliminato. Tutto in una
 // sola transazione: o riesce per intero o non cambia nulla. Sta sul server perché deve aggiornare anche
@@ -28,9 +28,14 @@ routerAdd(
 			persone: {
 				riferimenti: [
 					['spese', 'persona'],
-					['users', 'persona']
+					['users', 'persona'],
+					['fondi', 'persona']
 				],
 				completa: ['colore']
+			},
+			fondi: {
+				riferimenti: [['spese', 'fondo']],
+				completa: ['colore', 'persona']
 			}
 		};
 

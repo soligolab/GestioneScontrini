@@ -109,7 +109,7 @@ test('la registrazione pubblica è chiusa', async () => {
 });
 
 test('un anonimo non vede né crea nulla', async () => {
-	for (const c of ['spese', 'persone', 'categorie', 'esercenti']) {
+	for (const c of ['spese', 'persone', 'categorie', 'esercenti', 'fondi']) {
 		const list = await api('GET', `/api/collections/${c}/records`);
 		assert.ok(list.status !== 200 || list.json.items.length === 0, `${c}: ${JSON.stringify(list.json)}`);
 	}
@@ -266,6 +266,24 @@ test('unire due persone aggiorna anche gli account degli altri familiari', async
 	assert.equal(r.status, 200, JSON.stringify(r.json));
 	const io = await api('GET', `/api/collections/users/records/${anna.id}`, { token: anna.token });
 	assert.equal(io.json.persona, nuova.id);
+});
+
+test('il fondo di una spesa è facoltativo; unire due fondi sposta le spese', async () => {
+	const { anna } = utenti;
+	const { persona, esercente } = await creaAnagrafiche(anna.token);
+	const giusto = await nuovo(anna.token, 'fondi', { nome: `Buoni ${Math.random()}` });
+	const doppio = await nuovo(anna.token, 'fondi', { nome: `Welfare ${Math.random()}`, persona });
+	const base = { data: '2026-12-05', importo_cent: 100, persona, esercente, inserita_da: anna.id };
+	assert.equal((await nuovo(anna.token, 'spese', base)).fondo, '');
+	const s = await nuovo(anna.token, 'spese', { ...base, fondo: doppio.id });
+
+	const r = await unisci(anna.token, { tipo: 'fondi', da: doppio.id, a: giusto.id });
+	assert.equal(r.status, 200, JSON.stringify(r.json));
+	assert.equal(r.json.spese, 1);
+	const spesa = await api('GET', `/api/collections/spese/records/${s.id}`, { token: anna.token });
+	assert.equal(spesa.json.fondo, giusto.id);
+	const fondo = await api('GET', `/api/collections/fondi/records/${giusto.id}`, { token: anna.token });
+	assert.equal(fondo.json.persona, persona);
 });
 
 test("l'unione rifiuta anonimi, tipi sconosciuti e voci inesistenti, senza toccare nulla", async () => {
