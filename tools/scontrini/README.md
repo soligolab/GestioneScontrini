@@ -1,19 +1,24 @@
-# Scontrini di prova (solo in locale)
+# Scontrini e documenti da fotografie (solo in locale)
 
-Le foto vere degli scontrini servono a mettere a punto il parser (`web/src/lib/receipt-parser.ts`), ma
-**non entrano mai nel repo**, che è pubblico. Stanno tutte insieme in una cartella qualsiasi fuori dal repo
-(`foto/` e `testo/` qui dentro sono comunque ignorate da git), così come escono dal telefono.
+Dalle foto del telefono ai dati delle spese, con un controllo a mano. Le foto vere **non entrano mai nel
+repo**, che è pubblico: stanno in due cartelle qualsiasi fuori da qui, `<arrivo>` (dove le salva il telefono)
+e `<archivio>`.
 
 ```
-node tools/scontrini/leggi.ts <cartella delle foto> gruppi   mostra come divide le foto
-node tools/scontrini/leggi.ts <cartella delle foto>          le legge e scrive testo/<scontrino>/1.txt, 2.txt…
-node --test "tools/scontrini/*.test.ts"                      prove, con orari inventati
+node tools/scontrini/leggi.ts <arrivo> <archivio>    legge le foto e sposta gli originali in <archivio>/foto
+node tools/scontrini/documenti.ts <archivio>         divide le foto in documenti e dice quali campi ha trovato
+node tools/scontrini/verifica.ts <archivio>          pagina locale: foto accanto ai campi, da confermare
+node --test "tools/scontrini/*.test.ts"              prove, con orari inventati
 ```
 
-Le foto si dividono da sole in scontrini con l'orario dello scatto (EXIF, o il nome del file): fino a 15
-secondi dalla foto precedente è lo stesso scontrino, oltre ne comincia un altro (`PAUSA=20` per cambiare).
-Per uno scontrino lungo ogni foto riprende le ultime righe della precedente. Le foto vanno trasferite come
-file originali: le app di messaggistica tolgono l'orario.
+- Ogni foto viene girata nel verso giusto e letta in più modi; il parser (`web/src/lib/receipt-parser.ts`)
+  confronta le letture e segna come sicuri solo i valori su cui concordano.
+- Le foto scattate entro 15 secondi l'una dall'altra stanno insieme, poi si dividono guardando il contenuto:
+  una foto con la sua intestazione comincia un documento nuovo.
+- Estratti conto della carta: un movimento per acquisto. La somma e il numero scritti dalla banca dicono se
+  sono stati letti tutti.
+- `verifica.ts` scrive solo `<archivio>/verificati.json`: nel database non entra nulla.
+- Le foto vanno trasferite come file originali: le app di messaggistica tolgono l'orario dello scatto.
 
 Servono `exiftool`, ImageMagick e Tesseract con la lingua italiana.
 

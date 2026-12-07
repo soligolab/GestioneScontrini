@@ -27,7 +27,9 @@ export function orarioScatto(file: string, exif?: string, decimi?: string | numb
 		const t = istante(e.slice(1), String(decimi ?? '0').trim());
 		if (t !== null) return t;
 	}
-	const n = file.match(/(20\d\d)-?(\d\d)-?(\d\d)[-_ T]?(\d\d)[-.:]?(\d\d)[-.:]?(\d\d)(?:\.?(\d{3}))?(?!\d)/);
+	const n = file.match(
+		/(20\d\d)-?(\d\d)-?(\d\d)[-_ T]?(\d\d)[-.:]?(\d\d)[-.:]?(\d\d)(?:\.?(\d{3}))?(?!\d)/
+	);
 	return n ? istante(n.slice(1, 7), n[7]) : null;
 }
 
