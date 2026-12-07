@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	date,
 	dividiDocumenti,
+	ibanValido,
 	importi,
 	leggiDocumento,
 	pivaValida,
@@ -221,14 +222,14 @@ describe('estratto conto della carta', () => {
 		expect(d.quadra).toBe(true);
 		expect(d.movimenti[0].descrizione).toBe('LIBRERIA FINTA CITTAFINTA ITA');
 	});
-	it('un solo importo illeggibile: si ricava dalla somma, se gli altri sono sicuri', () => {
+	it('un solo importo illeggibile: si propone la differenza, ma resta da controllare', () => {
 		const senza = ESTRATTO.replace('   23,50', '').replace(
 			'a debito: 34,59',
 			'a debito: 34,59\n(numero: 3)'
 		);
 		expect(leggi(senza, senza)).toMatchObject({
 			quadra: true,
-			movimenti: [{ importo_cent: 2350 }, {}, {}]
+			movimenti: [{ importo_cent: 2350, sicuro: false }, { sicuro: true }, { sicuro: true }]
 		});
 		// con una lettura sola gli altri non sono sicuri: resta vuoto
 		expect(leggi(senza)).toMatchObject({
@@ -248,6 +249,53 @@ describe('estratto conto della carta', () => {
 		const riga = '05/11/2026   06/11/2026 PARCHEGGIO FINTO ITA   2,00';
 		const due = `Estratto conto\n${riga}\n${riga}\nOperazioni a debito: 4,00`;
 		expect(leggi(due, due)).toMatchObject({ quadra: true, movimenti: [{}, {}] });
+	});
+});
+
+describe('intestatario dell’estratto conto', () => {
+	const conto = (...letture: string[]) => leggi(...letture).conto;
+	const CARTA = 'Carta N. 1234 **** **** 5678';
+
+	it('le ultime quattro cifre della carta, sicure se due letture concordano', () => {
+		expect(conto(ESTRATTO)).toEqual({ valore: 'carta 5678', sicuro: false });
+		expect(conto(ESTRATTO, ESTRATTO)).toEqual({ valore: 'carta 5678', sicuro: true });
+	});
+	it.each([
+		'Carta N. 1234 ***"**:5678/',
+		'Carta N. 1234   5678',
+		'$ = 1234 **** *** 5678',
+		'Carta N. 1234 0000 0000 5678'
+	])('letta male: %s', (r) => {
+		expect(conto(ESTRATTO.replace(CARTA, r))?.valore).toBe('carta 5678');
+	});
+	it('due carte nello stesso estratto: da controllare', () => {
+		const due = ESTRATTO.replace(CARTA, `${CARTA}\nCarta N. 1234 **** **** 9999`);
+		expect(conto(due, due)?.sicuro).toBe(false);
+	});
+	it('senza carta vale il conto corrente, ma solo con un IBAN giusto', () => {
+		const iban = (n: string) => ESTRATTO.replace(CARTA, `IBAN ${n}`);
+		expect(conto(iban('IT60 X054 2811 1010 0000 0123 456'))?.valore).toBe('conto 3456');
+		expect(conto(iban('IT60 X054 2811 1010 0000 0123 457'))).toBeNull();
+		expect(conto(ESTRATTO.replace(CARTA, 'Conto corrente n. 000012/34567'))?.valore).toBe(
+			'conto 4567'
+		);
+		expect(conto(`${ESTRATTO}\nIBAN IT60X0542811101000000123456`)?.valore).toBe('carta 5678');
+	});
+	it('controllo dell’IBAN', () => {
+		expect(ibanValido('IT60X0542811101000000123456')).toBe(true);
+		expect(ibanValido('IT60X0542811101000000123465')).toBe(false);
+	});
+	it('la persona dal nome scritto accanto, solo se è in anagrafica', () => {
+		const chi = (persone: string[]) =>
+			leggiDocumento([[righe(`Cognome e nome:   Saldo\nPROVETTI PIPPA\n${ESTRATTO}`)]], {
+				oggi,
+				persone
+			}).intestatario?.valore;
+		expect(chi(['Pluto', 'Pippa'])).toBe('Pippa');
+		expect(chi(['Pluto', 'Pip'])).toBeUndefined();
+	});
+	it('gli altri documenti non hanno né carta né intestatario', () => {
+		expect(leggi(SCONTRINO)).toMatchObject({ conto: null, intestatario: null });
 	});
 });
 

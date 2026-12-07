@@ -40,6 +40,10 @@ export interface Documento {
 	movimenti: Movimento[];
 	/** solo estratti conto: la somma dei movimenti è quella scritta dalla banca */
 	quadra: boolean;
+	/** solo estratti conto: "carta 1234" o "conto 1234", con le ultime quattro cifre */
+	conto: Campo<string> | null;
+	/** solo estratti conto: la persona (tra quelle note) il cui nome è scritto come intestatario */
+	intestatario: Campo<string> | null;
 }
 
 // --- voti ---
@@ -389,7 +393,8 @@ function riepilogo(letture: string[][], etichetta: RegExp, valore: (r: string[])
 
 /**
  * Sceglie gli importi. La banca scrive la somma e il numero degli addebiti: se con la prima scelta non torna
- * si provano le altre letture. Se manca un solo importo e tutti gli altri sono sicuri, è la differenza.
+ * si provano le altre letture. Se manca un solo importo e tutti gli altri sono sicuri propone la differenza, ma
+ * quell'importo non è stato letto: resta da controllare.
  */
 function cercaMovimenti(pagine: Pagina[], oggi: string) {
 	const letture = pagine.flat();
@@ -460,11 +465,57 @@ function cercaMovimenti(pagine: Pagina[], oggi: string) {
 			data: g.data,
 			descrizione: descrizioni.classifica[0],
 			importo_cent: g.scelto,
-			sicuro: quadra || !!g.voti.vincitore?.sicuro
+			// un importo ricavato per differenza non l'ha letto nessuno: va chiesto
+			sicuro: !!g.voti.vincitore && (quadra || g.voti.vincitore.sicuro)
 		};
 	});
 	movimenti.sort((a, b) => a.data.localeCompare(b.data));
 	return { movimenti, quadra };
+}
+
+/** Controllo dell'IBAN (resto 97): un numero letto male non passa. */
+export function ibanValido(iban: string): boolean {
+	if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(iban)) return false;
+	const cifre = (iban.slice(4) + iban.slice(0, 4)).replace(/[A-Z]/g, (c) =>
+		String(c.charCodeAt(0) - 55)
+	);
+	return BigInt(cifre) % 97n === 1n;
+}
+
+/** "Carta N. 5555 **** **** 1234": la banca nasconde il resto, e qui bastano le ultime quattro cifre. */
+const CARTA = /carta n\W*\d{4}\b.*?(\d{4})\D*$|(?<!\d)\d{4}\W*\*\W*(\d{4})(?!\d)/i;
+
+/** La carta dell'estratto o, se non c'è, il conto corrente (su quello della carta l'IBAN è solo l'addebito). */
+function cercaConto(letture: string[][]): Campo<string> | null {
+	const carte = new Voti<string>();
+	const conti = new Voti<string>();
+	letture.forEach((righe, l) => {
+		for (const r of righe) {
+			const c = CARTA.exec(r);
+			if (c) carte.aggiungi(`carta ${c[1] ?? c[2]}`, 1, String(l));
+			for (const [iban] of r
+				.toUpperCase()
+				.replace(/\s/g, '')
+				.matchAll(/IT\d{2}[A-Z]\d{10}[A-Z0-9]{12}/g))
+				if (ibanValido(iban)) conti.aggiungi(`conto ${iban.slice(-4)}`, 2, String(l));
+			const n = /(?:conto corrente|c\/c) n\S*\s*(\d[\d ./-]{4,}\d)/.exec(normalizza(r))?.[1];
+			if (n) conti.aggiungi(`conto ${n.replace(/\D/g, '').slice(-4)}`, 1, String(l));
+		}
+	});
+	return carte.vincitore ?? conti.vincitore;
+}
+
+function cercaIntestatario(letture: string[][], persone: string[]): Campo<string> | null {
+	const voti = new Voti<string>();
+	letture.forEach((righe, l) =>
+		righe.forEach((r, i) => {
+			if (!/cognome e nome|intestat/.test(normalizza(r))) return;
+			const vicino = ` ${chiaveNome(righe.slice(i, i + 3).join(' '))} `;
+			for (const p of persone)
+				if (chiaveNome(p) && vicino.includes(` ${chiaveNome(p)} `)) voti.aggiungi(p, 1, String(l));
+		})
+	);
+	return voti.vincitore;
 }
 
 // --- tutto insieme ---
@@ -473,9 +524,14 @@ export interface Opzioni {
 	/** "AAAA-MM-GG": le date successive non sono valide */
 	oggi: string;
 	esercenti?: EsercenteNoto[];
+	/** nomi delle persone in anagrafica, per riconoscere l'intestatario */
+	persone?: string[];
 }
 
-export function leggiDocumento(pagine: Pagina[], { oggi, esercenti = [] }: Opzioni): Documento {
+export function leggiDocumento(
+	pagine: Pagina[],
+	{ oggi, esercenti = [], persone = [] }: Opzioni
+): Documento {
 	const letture = pagine.flat();
 	const tipo = tipoDocumento(pagine);
 	if (tipo === 'estratto') {
@@ -499,7 +555,9 @@ export function leggiDocumento(pagine: Pagina[], { oggi, esercenti = [] }: Opzio
 			piva: null,
 			esercente: null,
 			movimenti,
-			quadra
+			quadra,
+			conto: cercaConto(letture),
+			intestatario: cercaIntestatario(letture, persone)
 		};
 	}
 	const piva = cercaPiva(letture).vincitore;
@@ -510,6 +568,8 @@ export function leggiDocumento(pagine: Pagina[], { oggi, esercenti = [] }: Opzio
 		piva,
 		esercente: cercaEsercente(letture, piva?.valore, esercenti),
 		movimenti: [],
-		quadra: false
+		quadra: false,
+		conto: null,
+		intestatario: null
 	};
 }
