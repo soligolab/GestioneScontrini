@@ -17,7 +17,12 @@ node --test "tools/scontrini/*.test.ts"              prove, con orari inventati
   una foto con la sua intestazione comincia un documento nuovo.
 - Estratti conto della carta: un movimento per acquisto. La somma e il numero scritti dalla banca dicono se
   sono stati letti tutti.
-- `verifica.ts` scrive solo `<archivio>/verificati.json`: nel database non entra nulla.
+- L'intestatario di un estratto conto si ricava dalle ultime 4 cifre della carta (o del conto): la pagina
+  propone la persona dal nome stampato e si conferma una volta sola per carta.
+- Spese confermate con stessa data e stesso importo, tra loro o con una già nel database: la pagina chiede se
+  sono la stessa spesa, non decide da sola.
+- `verifica.ts` scrive solo in `<archivio>` (`verificati.json`, `intestatari.json`, `doppioni.json`): nel
+  database non entra nulla.
 - Le foto vanno trasferite come file originali: le app di messaggistica tolgono l'orario dello scatto.
 
 Servono `exiftool`, ImageMagick e Tesseract con la lingua italiana.
