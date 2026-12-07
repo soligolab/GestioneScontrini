@@ -27,3 +27,18 @@ export function coppieDoppie<T extends Voce>(voci: T[]): Coppia<T>[] {
 		)
 	);
 }
+
+/**
+ * Toglie le voci dichiarate la stessa spesa di un'altra. Resta quella già nel database, poi il documento
+ * (ha la foto e i prodotti), poi il movimento della carta.
+ */
+export function senzaDoppie<T extends Voce>(
+	voci: T[],
+	risposte: Record<string, 'stessa' | 'diverse'>
+): T[] {
+	const peso = (v: Voce) => ['db:', 'doc:', 'mov:'].findIndex((p) => v.rif.startsWith(p));
+	const via = new Set<T>();
+	for (const { chiave, a, b } of coppieDoppie(voci))
+		if (risposte[chiave] === 'stessa') via.add(peso(a) <= peso(b) ? b : a);
+	return voci.filter((v) => !via.has(v));
+}

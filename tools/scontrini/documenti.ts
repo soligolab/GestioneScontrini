@@ -5,20 +5,11 @@
 // Stampa solo quali campi ha trovato (✔ sicuro, ? da controllare, – non trovato), mai i valori.
 // Con PB_ADMIN_EMAIL e PB_ADMIN_PASSWORD legge esercenti, persone e spese già nel database (PB_URL, default locale).
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { registerHooks } from 'node:module';
 import { join } from 'node:path';
 import type { Documento, EsercenteNoto, Movimento } from '../../web/src/lib/receipt-parser.ts';
+import { dividiDocumenti, leggiDocumento } from './app.ts';
 import type { Lettura } from './leggi.ts';
 import { raggruppa, type Foto } from './raggruppa.ts';
-
-// i moduli dell'app si importano tra loro senza estensione: Node da solo non li trova
-registerHooks({
-	resolve(nome, contesto, prossimo) {
-		const locale = nome.startsWith('.') && !/\.[a-z]+$/.test(nome);
-		return prossimo(locale ? nome + '.ts' : nome, contesto);
-	}
-});
-const { dividiDocumenti, leggiDocumento } = await import('../../web/src/lib/receipt-parser.ts');
 
 export interface DocumentoLetto extends Documento {
 	/** la prima foto: identifica il documento */
@@ -35,17 +26,20 @@ export interface SpesaNota {
 	descrizione: string;
 	esercente: string;
 	persona: string;
+	categoria: string;
 }
 export interface Noti {
-	esercenti: EsercenteNoto[];
+	/** `categoria`: la predefinita o, se manca, l'unica usata finora per quel negozio */
+	esercenti: (EsercenteNoto & { categoria?: string })[];
 	persone: string[];
+	categorie: string[];
 	spese: SpesaNota[];
 }
 
 /** Quello che è già nel database; tutto vuoto senza le credenziali. Solo lettura. */
 export async function datiNoti(): Promise<Noti> {
 	const { PB_ADMIN_EMAIL: identity, PB_ADMIN_PASSWORD: password } = process.env;
-	if (!identity || !password) return { esercenti: [], persone: [], spese: [] };
+	if (!identity || !password) return { esercenti: [], persone: [], categorie: [], spese: [] };
 	const url = (process.env.PB_URL ?? 'http://127.0.0.1:8090').replace(/\/$/, '');
 	const chiedi = async (percorso: string, init: RequestInit) => {
 		const r = await fetch(url + percorso, init);
@@ -69,22 +63,34 @@ export async function datiNoti(): Promise<Noti> {
 		}
 		return out;
 	};
-	const esercenti = await tutti<EsercenteNoto>('esercenti', 'id,nome,piva');
+	const esercenti = await tutti<EsercenteNoto & { categoria_predefinita: string }>(
+		'esercenti',
+		'id,nome,piva,categoria_predefinita'
+	);
+	const categorie = await tutti<{ id: string; nome: string }>('categorie', 'id,nome');
 	const persone = await tutti<{ id: string; nome: string }>('persone', 'id,nome');
 	const spese = await tutti<SpesaNota>(
 		'spese',
-		'id,data,importo_cent,descrizione,esercente,persona'
+		'id,data,importo_cent,descrizione,esercente,persona,categoria'
 	);
 	const nome = (voci: { id: string; nome: string }[], id: string) =>
 		voci.find((v) => v.id === id)?.nome ?? '';
+	const nomi = (voci: { nome: string }[]) =>
+		voci.map((v) => v.nome).sort((a, b) => a.localeCompare(b));
+	const categoriaDi = (e: { id: string; categoria_predefinita: string }) => {
+		const usate = new Set(spese.filter((s) => s.esercente === e.id).map((s) => s.categoria));
+		return nome(categorie, e.categoria_predefinita || (usate.size === 1 ? [...usate][0] : ''));
+	};
 	return {
-		esercenti,
-		persone: persone.map((p) => p.nome).sort((a, b) => a.localeCompare(b)),
+		esercenti: esercenti.map((e) => ({ ...e, categoria: categoriaDi(e) })),
+		persone: nomi(persone),
+		categorie: nomi(categorie),
 		spese: spese.map((s) => ({
 			...s,
 			data: s.data.slice(0, 10),
 			esercente: nome(esercenti, s.esercente),
-			persona: nome(persone, s.persona)
+			persona: nome(persone, s.persona),
+			categoria: nome(categorie, s.categoria)
 		}))
 	};
 }

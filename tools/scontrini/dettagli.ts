@@ -1,0 +1,80 @@
+// Negozio, categoria e persona delle spese confermate: si chiedono una volta per negozio. Logica pura.
+// Qui si propone soltanto: vale quello che viene confermato nella pagina.
+import { chiaveNome, distanza, simili } from './app.ts';
+
+export interface Spesa {
+	/** cambia se si correggono data o importo: allora la spesa si richiede */
+	chiave: string;
+	/** il negozio come è scritto sul documento o nell'estratto conto */
+	testo: string;
+	/** movimento di una carta: la persona può essere l'intestatario */
+	movimento: boolean;
+}
+
+export interface Risposta {
+	esercente: string;
+	categoria: string;
+	/** vuota: l'intestatario della carta */
+	persona: string;
+	/** le spese per cui è stata confermata */
+	spese: string[];
+}
+
+export interface NegozioNoto {
+	nome: string;
+	/** la predefinita o l'unica usata finora */
+	categoria?: string;
+}
+
+export interface Gruppo<T extends Spesa> {
+	chiave: string;
+	spese: T[];
+	/** nessuna spesa nuova dall'ultima conferma */
+	confermato: boolean;
+	valori: Omit<Risposta, 'spese'>;
+}
+
+/** Il negozio già in anagrafica con questo nome, o il cui nome compare nella descrizione del movimento. */
+export function negozioNoto(testo: string, noti: NegozioNoto[]): NegozioNoto | undefined {
+	const chiave = ` ${chiaveNome(testo)} `;
+	const dentro = noti
+		.filter((e) => chiaveNome(e.nome).length >= 4 && chiave.includes(` ${chiaveNome(e.nome)} `))
+		.sort((a, b) => b.nome.length - a.nome.length);
+	return noti.find((e) => e.nome === testo) ?? noti.find((e) => simili(e.nome, testo)) ?? dentro[0];
+}
+
+/** La risposta già data a un negozio scritto quasi uguale (l'OCR sbaglia qualche lettera). */
+function rispostaVicina(chiave: string, risposte: Record<string, Risposta>): Risposta | undefined {
+	const tipo = chiave.slice(0, 4);
+	return Object.entries(risposte)
+		.filter(([k]) => k.startsWith(tipo))
+		.map(([k, r]) => ({ r, d: distanza(k, chiave, 99) / Math.max(k.length, chiave.length) }))
+		.filter(({ d }) => d <= 0.2)
+		.sort((a, b) => a.d - b.d)[0]?.r;
+}
+
+export function raggruppaPerNegozio<T extends Spesa>(
+	spese: T[],
+	risposte: Record<string, Risposta>,
+	noti: NegozioNoto[]
+): Gruppo<T>[] {
+	const gruppi = Map.groupBy(
+		spese,
+		(s) => `${s.movimento ? 'mov' : 'doc'} ${chiaveNome(s.testo) || s.testo}`
+	);
+	return [...gruppi].map(([chiave, sue]) => {
+		const data = risposte[chiave];
+		const vicina = data ?? rispostaVicina(chiave, risposte);
+		const noto = negozioNoto(sue[0].testo, noti);
+		return {
+			chiave,
+			spese: sue,
+			confermato: !!data && sue.every((s) => data.spese.includes(s.chiave)),
+			valori: {
+				esercente: vicina?.esercente ?? noto?.nome ?? sue[0].testo,
+				categoria: vicina?.categoria ?? noto?.categoria ?? '',
+				persona: vicina?.persona ?? ''
+			}
+		};
+	});
+}

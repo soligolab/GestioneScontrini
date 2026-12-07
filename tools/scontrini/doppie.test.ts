@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { coppieDoppie } from './doppie.ts';
+import { coppieDoppie, senzaDoppie } from './doppie.ts';
 
 const v = (rif: string, data = '2026-11-03', cent = 2350) => ({ rif, data, cent });
 
@@ -31,4 +31,16 @@ test('la chiave non dipende dall’ordine, ma cambia se si corregge l’importo'
 		chiave(v('doc:a'), v('doc:b')),
 		chiave(v('doc:a', '2026-11-03', 99), v('doc:b', '2026-11-03', 99))
 	);
+});
+
+test('della stessa spesa resta una voce sola: database, poi documento, poi movimento', () => {
+	const resta = (risposta: 'stessa' | 'diverse', ...voci: ReturnType<typeof v>[]) => {
+		const risposte = Object.fromEntries(coppieDoppie(voci).map((c) => [c.chiave, risposta]));
+		return senzaDoppie(voci, risposte).map((x) => x.rif);
+	};
+	assert.deepEqual(resta('stessa', v('mov:b:1'), v('doc:a')), ['doc:a']);
+	assert.deepEqual(resta('stessa', v('mov:b:1'), v('doc:a'), v('db:1')), ['db:1']);
+	assert.deepEqual(resta('stessa', v('mov:b:1'), v('mov:c:1')), ['mov:b:1']);
+	assert.deepEqual(resta('diverse', v('mov:b:1'), v('doc:a')), ['mov:b:1', 'doc:a']);
+	assert.equal(senzaDoppie([v('mov:b:1'), v('doc:a')], {}).length, 2);
 });

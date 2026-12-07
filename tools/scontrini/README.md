@@ -21,8 +21,11 @@ node --test "tools/scontrini/*.test.ts"              prove, con orari inventati
   propone la persona dal nome stampato e si conferma una volta sola per carta.
 - Spese confermate con stessa data e stesso importo, tra loro o con una già nel database: la pagina chiede se
   sono la stessa spesa, non decide da sola.
-- `verifica.ts` scrive solo in `<archivio>` (`verificati.json`, `intestatari.json`, `doppioni.json`): nel
-  database non entra nulla.
+- Negozio, categoria e persona si confermano una volta per negozio, con eccezioni per le singole spese. La
+  categoria è proposta solo se per quel negozio se n'è sempre usata una; una categoria nuova va confermata.
+  Le spese nuove di un negozio già confermato si richiedono.
+- `verifica.ts` scrive solo in `<archivio>` (`verificati.json`, `intestatari.json`, `doppioni.json`,
+  `negozi.json`, `eccezioni.json`): nel database non entra nulla.
 - Le foto vanno trasferite come file originali: le app di messaggistica tolgono l'orario dello scatto.
 
 Servono `exiftool`, ImageMagick e Tesseract con la lingua italiana.
