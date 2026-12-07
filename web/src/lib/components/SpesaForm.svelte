@@ -12,6 +12,7 @@
 		aggiornaSpesa,
 		creaCategoria,
 		creaEsercente,
+		creaFondo,
 		creaPersona,
 		creaSpesa,
 		eliminaSpesa,
@@ -20,7 +21,7 @@
 		tokenFile,
 		urlRicevuta
 	} from '#lib/data.js';
-	import type { Categoria, Esercente, Persona, Spesa } from '#lib/types.js';
+	import type { Categoria, Esercente, Fondo, Persona, Spesa } from '#lib/types.js';
 	import Combobox from './Combobox.svelte';
 	import Camera from '@lucide/svelte/icons/camera';
 	import Paperclip from '@lucide/svelte/icons/paperclip';
@@ -33,8 +34,9 @@
 		persone: Persona[];
 		categorie: Categoria[];
 		esercenti: Esercente[];
+		fondi: Fondo[];
 	}
-	let { spesa, persone, categorie, esercenti }: Props = $props();
+	let { spesa, persone, categorie, esercenti, fondi }: Props = $props();
 
 	const MAX_FILE = 15 * 1024 * 1024;
 	const ULTIMA_PERSONA = 'gs.ultimaPersona';
@@ -54,6 +56,8 @@
 	let personaTesto = $state('');
 	let categoria = $state(iniziale?.categoria ?? '');
 	let categoriaTesto = $state('');
+	let fondo = $state(iniziale?.fondo ?? '');
+	let fondoTesto = $state('');
 	let descrizione = $state(iniziale?.descrizione ?? '');
 	let esistenti = $state<string[]>(iniziale ? [...iniziale.ricevute] : []);
 	let daRimuovere = $state<string[]>([]);
@@ -129,6 +133,7 @@
 		if (!persona && personaTesto.trim()) persona = (await creaPersona(personaTesto.trim())).id;
 		if (!categoria && categoriaTesto.trim())
 			categoria = (await creaCategoria(categoriaTesto.trim())).id;
+		if (!fondo && fondoTesto.trim()) fondo = (await creaFondo(fondoTesto.trim())).id;
 		if (!esercente && esercenteTesto.trim())
 			esercente = (
 				await creaEsercente(esercenteTesto.trim(), { categoria_predefinita: categoria || '' })
@@ -149,6 +154,7 @@
 			fd.set('persona', persona);
 			fd.set('esercente', esercente);
 			fd.set('categoria', categoria);
+			fd.set('fondo', fondo);
 			fd.set('descrizione', descrizione.trim());
 			if (spesa) {
 				for (const f of daRimuovere) fd.append('ricevute-', f);
@@ -241,6 +247,14 @@
 				bind:testo={categoriaTesto}
 			/>
 		</div>
+
+		<Combobox
+			id="fondo"
+			label="{m.field_fund()} ({m.optional()})"
+			voci={fondi}
+			bind:value={fondo}
+			bind:testo={fondoTesto}
+		/>
 
 		<div>
 			<label class="label" for="descrizione">{m.field_description()} ({m.optional()})</label>

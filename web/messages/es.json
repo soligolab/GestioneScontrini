@@ -119,7 +119,7 @@
 	"export_printed": "Impreso el {date}",
 	"export_page": "Página {page} de {pages}",
 	"export_error": "No se pudo crear el archivo.",
-	"registry_title": "Personas, categorías y comercios",
+	"registry_title": "Personas, categorías, comercios y fondos",
 	"registry_link_text": "Corrige nombres, elige colores, une duplicados.",
 	"registry_search": "Buscar…",
 	"registry_add": "Añadir",
@@ -150,5 +150,11 @@
 	"color_green": "Verde",
 	"color_purple": "Morado",
 	"color_red": "Rojo",
-	"color_other": "Color actual"
+	"color_other": "Color actual",
+	"field_fund": "Fondo",
+	"filter_funds": "Fondos",
+	"summary_no_fund": "Sin fondo",
+	"summary_by_fund": "De dónde salió el dinero",
+	"field_holder": "Titular",
+	"holder_everyone": "Toda la familia"
 }

@@ -119,7 +119,7 @@
 	"export_printed": "Printed on {date}",
 	"export_page": "Page {page} of {pages}",
 	"export_error": "The file could not be created.",
-	"registry_title": "People, categories and merchants",
+	"registry_title": "People, categories, merchants and funds",
 	"registry_link_text": "Fix names, pick colours, merge duplicates.",
 	"registry_search": "Search…",
 	"registry_add": "Add",
@@ -150,5 +150,11 @@
 	"color_green": "Green",
 	"color_purple": "Purple",
 	"color_red": "Red",
-	"color_other": "Current colour"
+	"color_other": "Current colour",
+	"field_fund": "Fund",
+	"filter_funds": "Funds",
+	"summary_no_fund": "No fund",
+	"summary_by_fund": "Where the money came from",
+	"field_holder": "Holder",
+	"holder_everyone": "Whole family"
 }

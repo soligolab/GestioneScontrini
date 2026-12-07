@@ -1,7 +1,7 @@
-import { categorie, esercenti, persone } from './data.js';
+import { categorie, esercenti, fondi, persone } from './data.js';
 
-/** Persone, categorie ed esercenti, caricati insieme (servono ai moduli e ai filtri). */
+/** Persone, categorie, esercenti e fondi, caricati insieme (servono ai moduli e ai filtri). */
 export async function caricaAnagrafiche() {
-	const [p, c, e] = await Promise.all([persone(), categorie(), esercenti()]);
-	return { persone: p, categorie: c, esercenti: e };
+	const [p, c, e, f] = await Promise.all([persone(), categorie(), esercenti(), fondi()]);
+	return { persone: p, categorie: c, esercenti: e, fondi: f };
 }

@@ -29,7 +29,7 @@ test('un doppione proposto si unisce con un tocco e le spese passano alla voce g
 
 	await accedi(page);
 	await page.goto('/impostazioni');
-	await page.getByRole('link', { name: /Persone, categorie ed esercenti/ }).click();
+	await page.getByRole('link', { name: /Persone, categorie, esercenti e fondi/ }).click();
 	const coppia = page
 		.getByRole('listitem')
 		.filter({ hasText: `FORNO PROVA ${id} srl` })

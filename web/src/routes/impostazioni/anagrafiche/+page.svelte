@@ -28,14 +28,20 @@
 	let { data }: PageProps = $props();
 
 	const aggiorna = () => void invalidate('app:anagrafiche');
-	onMount(() => seguiModifiche(['spese', 'persone', 'categorie', 'esercenti'], aggiorna));
+	onMount(() => seguiModifiche(['spese', 'persone', 'categorie', 'esercenti', 'fondi'], aggiorna));
 
 	const SCHEDE: { tipo: TipoAnagrafica; etichetta: () => string }[] = [
 		{ tipo: 'esercenti', etichetta: m.filter_merchants },
 		{ tipo: 'categorie', etichetta: m.filter_categories },
-		{ tipo: 'persone', etichetta: m.filter_people }
+		{ tipo: 'persone', etichetta: m.filter_people },
+		{ tipo: 'fondi', etichetta: m.filter_funds }
 	];
-	const CAMPO = { persone: 'persona', categorie: 'categoria', esercenti: 'esercente' } as const;
+	const CAMPO = {
+		persone: 'persona',
+		categorie: 'categoria',
+		esercenti: 'esercente',
+		fondi: 'fondo'
+	} as const;
 
 	let tipo = $state<TipoAnagrafica>('esercenti');
 	let cerca = $state('');
@@ -61,6 +67,7 @@
 			ordine === 'spese' ? spesePer(b.id) - spesePer(a.id) || perNome(a, b) : perNome(a, b)
 		);
 	});
+	const nomePersona = (id?: string) => data.persone.find((p) => p.id === id)?.nome;
 	const nomeCategoria = (id?: string) => data.categorie.find((c) => c.id === id)?.nome;
 
 	function scegli(t: TipoAnagrafica) {
@@ -242,6 +249,7 @@
 						{#if nomeCategoria(v.categoria_predefinita)}· {nomeCategoria(
 								v.categoria_predefinita
 							)}{/if}
+						{#if nomePersona(v.persona)}· {nomePersona(v.persona)}{/if}
 						{#if v.piva}· {m.field_vat()} {v.piva}{/if}
 						{#if tipo === 'persone' && !v.attiva}· {m.registry_inactive()}{/if}
 					</span>
@@ -265,6 +273,7 @@
 						spese={u?.conteggio ?? 0}
 						altre={voci.filter((x) => x.id !== v.id)}
 						categorie={data.categorie}
+						persone={data.persone}
 						onchiudi={() => {
 							aperta = null;
 							aggiorna();

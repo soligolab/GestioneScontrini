@@ -33,7 +33,7 @@
 
 	onMount(() =>
 		seguiModifiche(
-			['spese', 'persone', 'categorie', 'esercenti'],
+			['spese', 'persone', 'categorie', 'esercenti', 'fondi'],
 			() => void invalidate('app:spese')
 		)
 	);
@@ -85,6 +85,22 @@
 			};
 		})
 	);
+
+	// solo se qualche spesa del periodo ha il fondo: altrimenti sarebbe un'unica barra "senza fondo"
+	const perFondo = $derived.by(() => {
+		const voci = totaliPer(spese, (s) => s.fondo);
+		if (!voci.some((v) => v.chiave)) return [];
+		return voci.map((v) => ({
+			id: v.chiave || '-',
+			nome:
+				data.spese.find((s) => s.fondo === v.chiave && v.chiave)?.expand?.fondo?.nome ??
+				m.summary_no_fund(),
+			valore: v.totale_cent,
+			dettaglio:
+				v.conteggio === 1 ? m.expenses_count_one() : m.expenses_count({ count: v.conteggio }),
+			attenuata: !v.chiave
+		}));
+	});
 
 	const nomeEsercente = (id: string) =>
 		data.spese.find((s) => s.esercente === id)?.expand?.esercente?.nome ?? '—';
@@ -253,6 +269,13 @@
 			<Barre righe={perCategoria} formato={euroTondi} />
 		</section>
 	</div>
+
+	{#if perFondo.length}
+		<section class="mb-4 card p-4 md:p-5">
+			<h2 class="mb-4 font-semibold">{m.summary_by_fund()}</h2>
+			<Barre righe={perFondo} formato={euroTondi} />
+		</section>
+	{/if}
 
 	<section class="mb-4 card p-4 md:p-5">
 		<h2 class="mb-4 font-semibold">{m.summary_top_merchants()}</h2>

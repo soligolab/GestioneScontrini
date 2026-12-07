@@ -38,10 +38,12 @@ test('export della selezione in CSV e PDF', async ({ page }, info) => {
 	const testo = (await readFile(await csv.path())).toString('utf8');
 	expect(testo.startsWith('﻿')).toBe(true);
 	const linee = testo.slice(1).trimEnd().split('\r\n');
-	expect(linee[0]).toBe('Data;Esercente;Persona;Categoria;Descrizione;Importo;Scontrini allegati');
-	expect(linee[1]).toBe(`${anno}-06-02;"Forno; ${id}";Anna ${id};;reso;-2,50;0`);
-	expect(linee[2]).toBe(`${anno}-06-01;"Forno; ${id}";Anna ${id};;"pane ""buono""";1234,56;0`);
-	expect(linee.at(-1)).toBe('Totale;;;;;1232,06;');
+	expect(linee[0]).toBe(
+		'Data;Esercente;Persona;Categoria;Fondo;Descrizione;Importo;Scontrini allegati'
+	);
+	expect(linee[1]).toBe(`${anno}-06-02;"Forno; ${id}";Anna ${id};;;reso;-2,50;0`);
+	expect(linee[2]).toBe(`${anno}-06-01;"Forno; ${id}";Anna ${id};;;"pane ""buono""";1234,56;0`);
+	expect(linee.at(-1)).toBe('Totale;;;;;;1232,06;');
 
 	const [pdf] = await Promise.all([
 		page.waitForEvent('download'),

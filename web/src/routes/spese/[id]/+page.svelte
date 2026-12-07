@@ -26,6 +26,7 @@
 			persone={data.persone}
 			categorie={data.categorie}
 			esercenti={data.esercenti}
+			fondi={data.fondi}
 		/>
 	{/key}
 </div>

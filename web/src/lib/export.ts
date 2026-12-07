@@ -3,7 +3,7 @@
 import { m } from './paraglide/messages.js';
 import { toYmd, formatDay, formatMonthShort } from './dates';
 import { formatCents } from './money';
-import { SENZA_CATEGORIA, type Filtri, type Filtrabile } from './filtri';
+import { SENZA_CATEGORIA, SENZA_FONDO, type Filtri, type Filtrabile } from './filtri';
 
 export interface RigaExport {
 	/** "AAAA-MM-GG" */
@@ -11,6 +11,7 @@ export interface RigaExport {
 	esercente: string;
 	persona: string;
 	categoria: string;
+	fondo: string;
 	descrizione: string;
 	importo_cent: number;
 	ricevute: number;
@@ -22,6 +23,7 @@ export function righeExport(spese: (Filtrabile & { ricevute?: string[] })[]): Ri
 		esercente: s.expand?.esercente?.nome ?? '',
 		persona: s.expand?.persona?.nome ?? '',
 		categoria: s.expand?.categoria?.nome ?? '',
+		fondo: s.expand?.fondo?.nome ?? '',
 		descrizione: s.descrizione ?? '',
 		importo_cent: s.importo_cent,
 		ricevute: s.ricevute?.length ?? 0
@@ -57,6 +59,7 @@ export function csv(righe: RigaExport[], locale: string): string {
 		m.field_merchant(),
 		m.field_person(),
 		m.field_category(),
+		m.field_fund(),
 		m.field_description(),
 		m.field_amount(),
 		m.export_receipts()
@@ -70,6 +73,7 @@ export function csv(righe: RigaExport[], locale: string): string {
 				testo(r.esercente),
 				testo(r.persona),
 				testo(r.categoria),
+				testo(r.fondo),
 				testo(r.descrizione),
 				importoCsv(r.importo_cent, locale),
 				String(r.ricevute)
@@ -77,6 +81,7 @@ export function csv(righe: RigaExport[], locale: string): string {
 		),
 		[
 			testo(m.total()),
+			'',
 			'',
 			'',
 			'',
@@ -95,6 +100,7 @@ export interface Nomi {
 	persone: { id: string; nome: string }[];
 	categorie: { id: string; nome: string }[];
 	esercenti: { id: string; nome: string }[];
+	fondi: { id: string; nome: string }[];
 }
 
 /** La selezione in parole, una voce per filtro ("Persone: Anna, Bruno"). Vuota = tutte le spese. */
@@ -119,6 +125,10 @@ export function descriviFiltri(f: Filtri, nomi: Nomi, locale: string): string[] 
 	lista(
 		m.filter_merchants(),
 		f.esercenti.map((id) => nome(nomi.esercenti, id))
+	);
+	lista(
+		m.filter_funds(),
+		f.fondi.map((id) => (id === SENZA_FONDO ? m.summary_no_fund() : nome(nomi.fondi, id)))
 	);
 	lista(m.filter_years(), [...f.anni].sort());
 	lista(

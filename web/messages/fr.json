@@ -119,7 +119,7 @@
 	"export_printed": "Imprimé le {date}",
 	"export_page": "Page {page} sur {pages}",
 	"export_error": "Impossible de créer le fichier.",
-	"registry_title": "Personnes, catégories et commerçants",
+	"registry_title": "Personnes, catégories, commerçants et fonds",
 	"registry_link_text": "Corrigez les noms, choisissez les couleurs, fusionnez les doublons.",
 	"registry_search": "Rechercher…",
 	"registry_add": "Ajouter",
@@ -150,5 +150,11 @@
 	"color_green": "Vert",
 	"color_purple": "Violet",
 	"color_red": "Rouge",
-	"color_other": "Couleur actuelle"
+	"color_other": "Couleur actuelle",
+	"field_fund": "Fonds",
+	"filter_funds": "Fonds",
+	"summary_no_fund": "Sans fonds",
+	"summary_by_fund": "D'où vient l'argent",
+	"field_holder": "Titulaire",
+	"holder_everyone": "Toute la famille"
 }

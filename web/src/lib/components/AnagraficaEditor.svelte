@@ -1,6 +1,6 @@
 <!--
-	Modifica di una persona, categoria o esercente: nome, colore (dalla tavolozza dei grafici), "attiva",
-	P.IVA e categoria predefinita; unione con un'altra voce; eliminazione solo se non ha spese.
+	Modifica di una persona, categoria, esercente o fondo: nome, colore (dalla tavolozza dei grafici), "attiva",
+	P.IVA e categoria predefinita, intestatario del fondo; unione con un'altra voce; eliminazione solo se non ha spese.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -8,7 +8,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { aggiornaVoce, eliminaVoce, unisciVoci, type TipoAnagrafica } from '#lib/data.js';
 	import { SERIE, inchiostroSu } from '#lib/grafici/palette.js';
-	import type { Categoria, VoceModificabile } from '#lib/types.js';
+	import type { Categoria, Persona, VoceModificabile } from '#lib/types.js';
 	import Check from '@lucide/svelte/icons/check';
 	import Merge from '@lucide/svelte/icons/merge';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -21,11 +21,12 @@
 		/** le altre voci dello stesso tipo, per l'unione */
 		altre: { id: string; nome: string }[];
 		categorie: Categoria[];
+		persone: Persona[];
 		onchiudi: () => void;
 		/** messaggio da mostrare dopo un'unione riuscita */
 		onunita: (messaggio: string) => void;
 	}
-	let { tipo, voce, spese, altre, categorie, onchiudi, onunita }: Props = $props();
+	let { tipo, voce, spese, altre, categorie, persone, onchiudi, onunita }: Props = $props();
 
 	const iniziale = untrack(() => ({ ...voce }));
 	let nome = $state(iniziale.nome);
@@ -33,6 +34,7 @@
 	let attiva = $state(iniziale.attiva ?? true);
 	let piva = $state(iniziale.piva ?? '');
 	let categoriaPredefinita = $state(iniziale.categoria_predefinita ?? '');
+	let intestatario = $state(iniziale.persona ?? '');
 	let destinazione = $state('');
 	let confermaElimina = $state(false);
 	let occupato = $state(false);
@@ -77,6 +79,7 @@
 			const dati: Partial<VoceModificabile> = { nome: nome.trim() };
 			if (conColore) dati.colore = colore;
 			if (tipo === 'persone') dati.attiva = attiva;
+			if (tipo === 'fondi') dati.persona = intestatario;
 			if (tipo === 'esercenti') {
 				dati.piva = piva.trim();
 				dati.categoria_predefinita = categoriaPredefinita;
@@ -157,6 +160,18 @@
 					<option value="">{m.none_option()}</option>
 					{#each categorie as c (c.id)}
 						<option value={c.id}>{c.nome}</option>
+					{/each}
+				</select>
+			</div>
+		{/if}
+
+		{#if tipo === 'fondi'}
+			<div>
+				<label class="label" for="intestatario-{voce.id}">{m.field_holder()}</label>
+				<select id="intestatario-{voce.id}" class="input" bind:value={intestatario}>
+					<option value="">{m.holder_everyone()}</option>
+					{#each persone as p (p.id)}
+						<option value={p.id}>{p.nome}</option>
 					{/each}
 				</select>
 			</div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cellaCsv, csv, descriviFiltri, importoCsv, nomeFile, righeExport } from './export';
-import { filtriVuoti, SENZA_CATEGORIA } from './filtri';
+import { filtriVuoti, SENZA_CATEGORIA, SENZA_FONDO } from './filtri';
 
 const spesa = (
 	data: string,
@@ -20,8 +20,9 @@ const spesa = (
 });
 
 describe('export', () => {
+	const conFondo = spesa('2024-03-10', 123456, 'Forno; Bianchi', 'pane "buono"', ['a.pdf']);
 	const righe = righeExport([
-		spesa('2024-03-10', 123456, 'Forno; Bianchi', 'pane "buono"', ['a.pdf']),
+		{ ...conFondo, expand: { ...conFondo.expand, fondo: { nome: 'Buoni' } } },
 		spesa('2024-03-11', -250, 'Edicola', '=SOMMA(A1)')
 	]);
 
@@ -31,6 +32,7 @@ describe('export', () => {
 			esercente: 'Forno; Bianchi',
 			persona: 'Anna',
 			categoria: '',
+			fondo: 'Buoni',
 			descrizione: 'pane "buono"',
 			importo_cent: 123456,
 			ricevute: 1
@@ -58,22 +60,23 @@ describe('export', () => {
 		expect(testo.startsWith('﻿')).toBe(true);
 		const linee = testo.slice(1).trimEnd().split('\r\n');
 		expect(linee).toEqual([
-			'Data;Esercente;Persona;Categoria;Descrizione;Importo;Scontrini allegati',
-			'2024-03-10;"Forno; Bianchi";Anna;;"pane ""buono""";1234,56;1',
-			"2024-03-11;Edicola;Anna;;'=SOMMA(A1);-2,50;0",
-			'Totale;;;;;1232,06;'
+			'Data;Esercente;Persona;Categoria;Fondo;Descrizione;Importo;Scontrini allegati',
+			'2024-03-10;"Forno; Bianchi";Anna;;Buoni;"pane ""buono""";1234,56;1',
+			"2024-03-11;Edicola;Anna;;;'=SOMMA(A1);-2,50;0",
+			'Totale;;;;;;1232,06;'
 		]);
 	});
 
 	it('CSV inglese con la virgola come separatore', () => {
-		expect(csv(righe, 'en').split('\r\n')[2]).toBe("2024-03-11,Edicola,Anna,,'=SOMMA(A1),-2.50,0");
+		expect(csv(righe, 'en').split('\r\n')[2]).toBe("2024-03-11,Edicola,Anna,,,'=SOMMA(A1),-2.50,0");
 	});
 
 	it('descrive i filtri a parole', () => {
 		const nomi = {
 			persone: [{ id: 'p1', nome: 'Anna' }],
 			categorie: [{ id: 'c1', nome: 'Casa' }],
-			esercenti: [{ id: 'e1', nome: 'Forno' }]
+			esercenti: [{ id: 'e1', nome: 'Forno' }],
+			fondi: [{ id: 'f1', nome: 'Buoni' }]
 		};
 		expect(descriviFiltri(filtriVuoti(), nomi, 'it')).toEqual([]);
 		expect(
@@ -82,6 +85,7 @@ describe('export', () => {
 					...filtriVuoti(),
 					persone: ['p1'],
 					categorie: ['c1', SENZA_CATEGORIA],
+					fondi: ['f1', SENZA_FONDO],
 					anni: ['2024', '2023'],
 					mesi: ['04', '01'],
 					da: '2024-01-01',
@@ -95,6 +99,7 @@ describe('export', () => {
 			'Testo: «pane»',
 			'Persone: Anna',
 			'Categorie: Casa, Senza categoria',
+			'Fondi: Buoni, Senza fondo',
 			'Anni: 2023, 2024',
 			'Mesi: gen, apr',
 			'Dal 1 gen 2024',

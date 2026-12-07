@@ -4,6 +4,9 @@
 import { toYmd } from './dates';
 import { corrisponde } from './aggregazioni';
 
+/** Valore che, tra i fondi scelti, indica le spese senza fondo. */
+export const SENZA_FONDO = '-';
+
 /** Valore che, tra le categorie scelte, indica le spese senza categoria. */
 export const SENZA_CATEGORIA = '-';
 
@@ -11,6 +14,7 @@ export interface Filtri {
 	persone: string[];
 	categorie: string[];
 	esercenti: string[];
+	fondi: string[];
 	anni: string[];
 	/** "01" … "12" */
 	mesi: string[];
@@ -27,6 +31,7 @@ export const filtriVuoti = (): Filtri => ({
 	persone: [],
 	categorie: [],
 	esercenti: [],
+	fondi: [],
 	anni: [],
 	mesi: [],
 	da: '',
@@ -43,12 +48,14 @@ export interface Filtrabile {
 	persona: string;
 	categoria: string;
 	esercente: string;
+	fondo?: string;
 	descrizione?: string;
 	testo_ocr?: string;
 	expand?: {
 		persona?: { nome: string };
 		categoria?: { nome: string };
 		esercente?: { nome: string };
+		fondo?: { nome: string };
 	};
 }
 
@@ -60,6 +67,7 @@ export function applica<T extends Filtrabile>(spese: T[], f: Filtri): T[] {
 			dentro(f.persone, s.persona) &&
 			dentro(f.categorie, s.categoria || SENZA_CATEGORIA) &&
 			dentro(f.esercenti, s.esercente) &&
+			dentro(f.fondi, s.fondo || SENZA_FONDO) &&
 			dentro(f.anni, giorno.slice(0, 4)) &&
 			dentro(f.mesi, giorno.slice(5, 7)) &&
 			(!f.da || giorno >= f.da) &&
@@ -80,7 +88,7 @@ export function applica<T extends Filtrabile>(spese: T[], f: Filtri): T[] {
 /** Quanti filtri sono impostati (per il contatore sul pulsante "Filtri"). */
 export function quantiAttivi(f: Filtri): number {
 	return (
-		[f.persone, f.categorie, f.esercenti, f.anni, f.mesi].filter((l) => l.length).length +
+		[f.persone, f.categorie, f.esercenti, f.fondi, f.anni, f.mesi].filter((l) => l.length).length +
 		[f.da, f.a, f.testo.trim()].filter(Boolean).length +
 		[f.min, f.max].filter((v) => v !== null).length
 	);
@@ -91,6 +99,7 @@ const LISTE = {
 	persona: 'persone',
 	categoria: 'categorie',
 	esercente: 'esercenti',
+	fondo: 'fondi',
 	anno: 'anni',
 	mese: 'mesi'
 } as const;

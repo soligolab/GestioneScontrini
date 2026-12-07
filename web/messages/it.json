@@ -119,7 +119,7 @@
 	"export_printed": "Stampato il {date}",
 	"export_page": "Pagina {page} di {pages}",
 	"export_error": "Non è stato possibile creare il file.",
-	"registry_title": "Persone, categorie ed esercenti",
+	"registry_title": "Persone, categorie, esercenti e fondi",
 	"registry_link_text": "Correggi i nomi, scegli i colori, unisci i doppioni.",
 	"registry_search": "Cerca…",
 	"registry_add": "Aggiungi",
@@ -150,5 +150,11 @@
 	"color_green": "Verde",
 	"color_purple": "Viola",
 	"color_red": "Rosso",
-	"color_other": "Colore attuale"
+	"color_other": "Colore attuale",
+	"field_fund": "Fondo",
+	"filter_funds": "Fondi",
+	"summary_no_fund": "Senza fondo",
+	"summary_by_fund": "Da dove sono usciti i soldi",
+	"field_holder": "Intestatario",
+	"holder_everyone": "Tutta la famiglia"
 }

@@ -1,8 +1,8 @@
 import { pb } from './pb.js';
-import type { Categoria, Esercente, Persona, Spesa, Utente } from './types.js';
+import type { Categoria, Esercente, Fondo, Persona, Spesa, Utente } from './types.js';
 import { SERIE } from './grafici/palette.js';
 
-const EXPAND = 'persona,categoria,esercente,inserita_da';
+const EXPAND = 'persona,categoria,esercente,fondo,inserita_da';
 
 /** Tutte le spese, dalla più recente. Sono poche centinaia l'anno: si filtrano nel browser. */
 export function elencoSpese(): Promise<Spesa[]> {
@@ -32,6 +32,7 @@ export function eliminaSpesa(id: string): Promise<boolean> {
 export const persone = () => pb.collection('persone').getFullList<Persona>({ sort: 'nome' });
 export const categorie = () => pb.collection('categorie').getFullList<Categoria>({ sort: 'nome' });
 export const esercenti = () => pb.collection('esercenti').getFullList<Esercente>({ sort: 'nome' });
+export const fondi = () => pb.collection('fondi').getFullList<Fondo>({ sort: 'nome' });
 
 export const creaPersona = (nome: string) =>
 	pb.collection('persone').create<Persona>({ nome, colore: coloreDa(nome), attiva: true });
@@ -40,17 +41,20 @@ export const creaCategoria = (nome: string) =>
 export const creaEsercente = (nome: string, extra: Partial<Esercente> = {}) =>
 	pb.collection('esercenti').create<Esercente>({ nome, ...extra });
 
+export const creaFondo = (nome: string) =>
+	pb.collection('fondi').create<Fondo>({ nome, colore: coloreDa(nome) });
+
 // --- Gestione delle anagrafiche ---
 /** Solo i riferimenti e gli importi delle spese: per contare quante ne ha ogni voce. */
 export const riferimentiSpese = () =>
 	pb
 		.collection('spese')
 		.getFullList<
-			Pick<Spesa, 'id' | 'data' | 'importo_cent' | 'persona' | 'categoria' | 'esercente'>
-		>({ fields: 'id,data,importo_cent,persona,categoria,esercente', batch: 1000 });
+			Pick<Spesa, 'id' | 'data' | 'importo_cent' | 'persona' | 'categoria' | 'esercente' | 'fondo'>
+		>({ fields: 'id,data,importo_cent,persona,categoria,esercente,fondo', batch: 1000 });
 
-export type TipoAnagrafica = 'persone' | 'categorie' | 'esercenti';
-type VoceAnagrafica = Persona | Categoria | Esercente;
+export type TipoAnagrafica = 'persone' | 'categorie' | 'esercenti' | 'fondi';
+type VoceAnagrafica = Persona | Categoria | Esercente | Fondo;
 
 export const creaVoce = (tipo: TipoAnagrafica, dati: Partial<VoceAnagrafica>) =>
 	pb.collection(tipo).create<VoceAnagrafica>(dati);

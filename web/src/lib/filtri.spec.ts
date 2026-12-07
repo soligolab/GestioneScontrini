@@ -7,6 +7,7 @@ import {
 	ordina,
 	quantiAttivi,
 	SENZA_CATEGORIA,
+	SENZA_FONDO,
 	type Filtri
 } from './filtri';
 
@@ -58,6 +59,15 @@ describe("filtri dell'analisi", () => {
 			'2',
 			'4'
 		]);
+	});
+
+	it('fondi, comprese le spese che non ce l’hanno, anche nell’indirizzo', () => {
+		const conFondi = spese.map((x) => ({ ...x, fondo: x.id === '1' ? 'f1' : '' }));
+		expect(ids(applica(conFondi, con({ fondi: ['f1'] })))).toEqual(['1']);
+		expect(ids(applica(conFondi, con({ fondi: [SENZA_FONDO] })))).toEqual(['2', '3', '4']);
+		const f = con({ fondi: ['f1', SENZA_FONDO] });
+		expect(daQuery(inQuery(f))).toEqual(f);
+		expect(quantiAttivi(f)).toBe(1);
 	});
 
 	it('anni, mesi e periodo (estremi compresi)', () => {

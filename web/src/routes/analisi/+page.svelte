@@ -17,6 +17,7 @@
 		ordina,
 		quantiAttivi,
 		SENZA_CATEGORIA,
+		SENZA_FONDO,
 		type Ordine
 	} from '#lib/filtri.js';
 	import Chips from '#lib/components/Chips.svelte';
@@ -34,7 +35,7 @@
 
 	onMount(() =>
 		seguiModifiche(
-			['spese', 'persone', 'categorie', 'esercenti'],
+			['spese', 'persone', 'categorie', 'esercenti', 'fondi'],
 			() => void invalidate('app:spese')
 		)
 	);
@@ -85,6 +86,10 @@
 	const vociCategorie = $derived([
 		...data.categorie.map((c) => ({ id: c.id, nome: c.nome, colore: c.colore })),
 		{ id: SENZA_CATEGORIA, nome: m.summary_no_category() }
+	]);
+	const vociFondi = $derived([
+		...data.fondi.map((f) => ({ id: f.id, nome: f.nome, colore: f.colore })),
+		{ id: SENZA_FONDO, nome: m.summary_no_fund() }
 	]);
 	const vociAnni = $derived(anniPresenti(data.spese).map((a) => ({ id: a, nome: a })));
 	const vociMesi = $derived(
@@ -180,6 +185,9 @@
 			voci={data.esercenti.map((e) => ({ id: e.id, nome: e.nome }))}
 			bind:scelti={filtri.esercenti}
 		/>
+		{#if data.fondi.length}
+			<Chips etichetta={m.filter_funds()} voci={vociFondi} bind:scelti={filtri.fondi} />
+		{/if}
 		{#if vociAnni.length}
 			<Chips etichetta={m.filter_years()} voci={vociAnni} bind:scelti={filtri.anni} />
 		{/if}
