@@ -27,19 +27,22 @@ export interface SpesaNota {
 	esercente: string;
 	persona: string;
 	categoria: string;
+	fondo: string;
 }
 export interface Noti {
 	/** `categoria`: la predefinita o, se manca, l'unica usata finora per quel negozio */
 	esercenti: (EsercenteNoto & { categoria?: string })[];
 	persone: string[];
 	categorie: string[];
+	fondi: string[];
 	spese: SpesaNota[];
 }
 
 /** Quello che è già nel database; tutto vuoto senza le credenziali. Solo lettura. */
 export async function datiNoti(): Promise<Noti> {
 	const { PB_ADMIN_EMAIL: identity, PB_ADMIN_PASSWORD: password } = process.env;
-	if (!identity || !password) return { esercenti: [], persone: [], categorie: [], spese: [] };
+	if (!identity || !password)
+		return { esercenti: [], persone: [], categorie: [], fondi: [], spese: [] };
 	const url = (process.env.PB_URL ?? 'http://127.0.0.1:8090').replace(/\/$/, '');
 	const chiedi = async (percorso: string, init: RequestInit) => {
 		const r = await fetch(url + percorso, init);
@@ -69,9 +72,10 @@ export async function datiNoti(): Promise<Noti> {
 	);
 	const categorie = await tutti<{ id: string; nome: string }>('categorie', 'id,nome');
 	const persone = await tutti<{ id: string; nome: string }>('persone', 'id,nome');
+	const fondi = await tutti<{ id: string; nome: string }>('fondi', 'id,nome');
 	const spese = await tutti<SpesaNota>(
 		'spese',
-		'id,data,importo_cent,descrizione,esercente,persona,categoria'
+		'id,data,importo_cent,descrizione,esercente,persona,categoria,fondo'
 	);
 	const nome = (voci: { id: string; nome: string }[], id: string) =>
 		voci.find((v) => v.id === id)?.nome ?? '';
@@ -85,12 +89,14 @@ export async function datiNoti(): Promise<Noti> {
 		esercenti: esercenti.map((e) => ({ ...e, categoria: categoriaDi(e) })),
 		persone: nomi(persone),
 		categorie: nomi(categorie),
+		fondi: nomi(fondi),
 		spese: spese.map((s) => ({
 			...s,
 			data: s.data.slice(0, 10),
 			esercente: nome(esercenti, s.esercente),
 			persona: nome(persone, s.persona),
-			categoria: nome(categorie, s.categoria)
+			categoria: nome(categorie, s.categoria),
+			fondo: nome(fondi, s.fondo)
 		}))
 	};
 }

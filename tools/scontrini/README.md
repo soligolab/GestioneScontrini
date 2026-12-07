@@ -21,11 +21,15 @@ node --test "tools/scontrini/*.test.ts"              prove, con orari inventati
   propone la persona dal nome stampato e si conferma una volta sola per carta.
 - Spese confermate con stessa data e stesso importo, tra loro o con una già nel database: la pagina chiede se
   sono la stessa spesa, non decide da sola.
-- Negozio, categoria e persona si confermano una volta per negozio, con eccezioni per le singole spese. La
-  categoria è proposta solo se per quel negozio se n'è sempre usata una; una categoria nuova va confermata.
-  Le spese nuove di un negozio già confermato si richiedono.
-- `verifica.ts` scrive solo in `<archivio>` (`verificati.json`, `intestatari.json`, `doppioni.json`,
-  `negozi.json`, `eccezioni.json`): nel database non entra nulla.
+- Negozio, categoria, persona e fondo si confermano una volta per negozio, con eccezioni per le singole spese.
+  La categoria è proposta dalle regole in `<archivio>/regole.json` o, se mancano, quando per quel negozio se
+  n'è sempre usata una; una categoria nuova va confermata. Le spese nuove di un negozio già confermato si
+  richiedono.
+- `regole.json` (facoltativo, scritto a mano): `{ "proposte": [["forno|pane", "Alimentari"]], "dismesse":
+  ["Vecchia categoria"], "occasioni": [], "passaggi": "^prelievo" }`. Le spese già nel database senza categoria o con una
+  categoria dismessa si ricatalogano nella stessa pagina; i passaggi tra fondi restano fuori.
+- `verifica.ts` scrive solo in `<archivio>` (`verificati.json`, `intestatari.json`,
+  `fondi-carte.json`, `doppioni.json`, `negozi.json`, `eccezioni.json`): nel database non entra nulla.
 - Le foto vanno trasferite come file originali: le app di messaggistica tolgono l'orario dello scatto.
 
 Servono `exiftool`, ImageMagick e Tesseract con la lingua italiana.

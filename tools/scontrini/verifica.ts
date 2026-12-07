@@ -5,6 +5,7 @@
 // Salva in <archivio> solo quello che viene confermato: verificati.json (i documenti), intestatari.json (di chi
 // è ogni carta o conto), doppioni.json (le risposte sulle spese con stessa data e importo), negozi.json (negozio,
 // categoria e persona) ed eccezioni.json (le singole spese diverse dalle altre dello stesso negozio).
+// Da <archivio>/regole.json, se c'è, prende le categorie da proporre (vedi README).
 // Non scrive nel database.
 // Risponde solo a questo PC. Le stesse variabili d'ambiente di documenti.ts per gli esercenti noti.
 import { execFile } from 'node:child_process';
@@ -12,6 +13,7 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { chiaveNome } from './app.ts';
 import { raggruppaPerNegozio, type Risposta } from './dettagli.ts';
 import { coppieDoppie, senzaDoppie, type Voce } from './doppie.ts';
 import { datiNoti, documenti, type DocumentoLetto } from './documenti.ts';
@@ -47,12 +49,33 @@ function scrivi(nome: string, dati: unknown) {
 }
 const verificati = carica<Verificato>('verificati.json');
 const intestatari = carica<string>('intestatari.json');
+/** il fondo su cui è addebitata ogni carta */
+const fondiCarte = carica<string>('fondi-carte.json');
 const doppioni = carica<'stessa' | 'diverse'>('doppioni.json');
 const negozi = carica<Risposta>('negozi.json');
 /** campo vuoto: come il resto del negozio */
-const eccezioni = carica<{ categoria: string; persona: string }>('eccezioni.json');
+const eccezioni = carica<{ categoria: string; persona: string; fondo?: string }>('eccezioni.json');
+
+// regole scritte a mano, fuori dal repo perché dicono in quali negozi va la famiglia
+const regole = {
+	/** [espressione, categoria]: vale la prima che corrisponde al nome del negozio */
+	proposte: [] as [string, string][],
+	/** categorie vecchie: non si propongono più e le loro spese si richiedono */
+	dismesse: [] as string[],
+	/** tra quelle dismesse, quelle di un'occasione: le loro spese restano separate dalle altre del negozio */
+	occasioni: [] as string[],
+	/** negozi che in realtà sono passaggi tra fondi (saldo della carta, prelievi): si vedranno con le entrate */
+	passaggi: '',
+	...(carica('regole.json') as object)
+};
+const proposte = regole.proposte.map(([re, categoria]) => ({ re: new RegExp(re), categoria }));
+const categoriaDi = (testo: string) =>
+	proposte.find(({ re }) => re.test(chiaveNome(testo)))?.categoria;
 
 const noti = await datiNoti();
+noti.categorie = noti.categorie.filter((c) => !regole.dismesse.includes(c));
+for (const e of noti.esercenti)
+	if (e.categoria && regole.dismesse.includes(e.categoria)) delete e.categoria;
 const elenco = () => documenti(archivio, noti);
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -136,6 +159,8 @@ interface Confermata extends Voce {
 	tipo: string;
 	/** la carta, per i movimenti */
 	conto: string;
+	/** per distinguere le spese vecchie dello stesso negozio */
+	nota?: string;
 }
 
 function speseConfermate(letti: DocumentoLetto[]): Confermata[] {
@@ -177,6 +202,11 @@ const nelDb: Confermata[] = noti.spese.map((s) => ({
 const daCompletare = (letti: DocumentoLetto[]) =>
 	senzaDoppie([...speseConfermate(letti), ...nelDb], doppioni).filter((v) => v.tipo !== 'db');
 
+const scegli = (campo: 'persona' | 'fondo', voci: string[], scelta: string, vuota: string) =>
+	`<select name="${campo}" aria-label="${campo}"><option value="">${vuota}</option>${voci
+		.map((v) => `<option${v === scelta ? ' selected' : ''}>${esc(v)}</option>`)
+		.join('')}</select>`;
+
 const giornoMese = (data: string) => data.split('-').reverse().join('/');
 const categorieNote = () =>
 	[
@@ -192,25 +222,39 @@ const gruppi = (confermate: Confermata[]) =>
 		confermate.map((s) => ({
 			...s,
 			chiave: `${s.data} ${s.cent} ${s.rif}`,
-			movimento: s.tipo === 'movimento'
+			tipo: s.tipo === 'movimento' ? 'mov' : s.tipo === 'vecchia' ? 'vec' : 'doc',
+			avviso: s.tipo === 'avviso'
 		})),
 		negozi,
-		noti.esercenti
+		noti.esercenti,
+		categoriaDi
 	);
 
-/** Negozio, categoria e persona: una riga per negozio, con le eccezioni per le singole spese. */
-function domandeNegozi(confermate: Confermata[]) {
-	const scegliPersona = (nome: string, vuota: string) =>
-		`<select name="persona" aria-label="Persona"><option value="">${vuota}</option>${noti.persone
-			.map((p) => `<option${p === nome ? ' selected' : ''}>${esc(p)}</option>`)
-			.join('')}</select>`;
+/** Le spese già nel database senza categoria o con una categoria dismessa, tolti i passaggi tra fondi. */
+const daRicatalogare = noti.spese.filter(
+	(s) => !s.categoria || regole.dismesse.includes(s.categoria)
+);
+const passaggio = (s: { esercente: string }) =>
+	!!regole.passaggi && new RegExp(regole.passaggi).test(chiaveNome(s.esercente));
+const vecchie: Confermata[] = daRicatalogare
+	.filter((s) => !passaggio(s))
+	.map((s) => ({
+		...{ rif: `db:${s.id}`, data: s.data, cent: s.importo_cent, n: 0, tipo: 'vecchia', conto: '' },
+		// le spese di un'occasione restano separate dalle altre dello stesso negozio
+		testo: regole.occasioni.includes(s.categoria) ? `${s.esercente} (${s.categoria})` : s.esercente,
+		nota: s.descrizione
+	}));
+
+/** Negozio, categoria, persona e fondo: una riga per negozio, con le eccezioni per le singole spese. */
+function domandeNegozi(confermate: Confermata[], titolo: string, id: string) {
 	const categoria = (valore: string, segnaposto: string) =>
 		`<input name="categoria" list="categorie" maxlength="60" aria-label="Categoria" placeholder="${segnaposto}" value="${esc(valore)}">`;
 	const righe = gruppi(confermate).map((g) => {
-		const { movimento, testo } = g.spese[0];
+		const { tipo, testo } = g.spese[0];
+		const vecchia = tipo === 'vec';
 		const una = (s: Confermata) =>
-			`<a href="#d${s.n}">n. ${s.n}</a> ${giornoMese(s.data)} · ${euro(s.cent)} €`;
-		const avviso = g.spese.some((s) => s.tipo === 'avviso')
+			`${s.n ? `<a href="#d${s.n}">n. ${s.n}</a> ` : ''}${giornoMese(s.data)} · ${euro(s.cent)} €${s.nota ? ` · ${esc(s.nota)}` : ''}`;
+		const avviso = g.spese.some((s) => s.avviso)
 			? ' <i>È un avviso di pagamento: conferma solo se è stato pagato, altrimenti nel documento premi "Non è una spesa".</i>'
 			: '';
 		const singole =
@@ -219,11 +263,11 @@ function domandeNegozi(confermate: Confermata[]) {
 				: `<details data-apri="${esc(g.chiave)}"><summary>${g.spese.length} spese: se una è diversa dalle altre, aprila qui</summary><ul>${g.spese
 						.map((s) => {
 							const e = eccezioni[s.chiave];
-							return `<li data-spesa="${esc(s.chiave)}"><span>${una(s)}</span> ${categoria(e?.categoria ?? '', 'come il negozio')} ${scegliPersona(e?.persona ?? '', 'come il negozio')} <button type="button" class="eccezione">Salva</button></li>`;
+							return `<li data-spesa="${esc(s.chiave)}"><span>${una(s)}</span> ${categoria(e?.categoria ?? '', 'come il negozio')} ${vecchia ? '' : `${scegli('persona', noti.persone, e?.persona ?? '', 'come il negozio')} ${scegli('fondo', noti.fondi, e?.fondo ?? '', 'come il negozio')}`} <button type="button" class="eccezione">Salva</button></li>`;
 						})
 						.join('')}</ul></details>`;
 		const html = `<li class="${g.confermato ? '' : 'dubbio'}" data-gruppo="${esc(g.chiave)}"><span class="testo"><b>${esc(testo)}</b> ${g.spese.length === 1 ? una(g.spese[0]) : `${g.spese.length} spese · ${euro(g.spese.reduce((t, s) => t + s.cent, 0))} €`}${avviso}</span>
-			<input name="esercente" list="noti" maxlength="120" aria-label="Negozio" placeholder="negozio" value="${esc(g.valori.esercente)}"> ${categoria(g.valori.categoria, 'categoria')} ${scegliPersona(g.valori.persona, movimento ? 'chi ha la carta' : 'persona?')} <button type="button" class="negozio">${g.confermato ? 'Cambia' : 'Conferma'}</button>${singole}</li>`;
+			${vecchia ? '' : `<input name="esercente" list="noti" maxlength="120" aria-label="Negozio" placeholder="negozio" value="${esc(g.valori.esercente)}">`} ${categoria(g.valori.categoria, 'categoria')} ${vecchia ? '' : `${scegli('persona', noti.persone, g.valori.persona, tipo === 'mov' ? 'chi ha la carta' : 'persona?')} ${scegli('fondo', noti.fondi, g.valori.fondo, tipo === 'mov' ? 'fondo della carta' : 'fondo: non indicato')}`} <button type="button" class="negozio">${g.confermato ? 'Cambia' : 'Conferma'}</button>${singole}</li>`;
 		return { html, confermato: g.confermato, quante: g.spese.length };
 	});
 	const aperte = righe.filter((r) => !r.confermato);
@@ -231,10 +275,10 @@ function domandeNegozi(confermate: Confermata[]) {
 	const pronte = fatte.reduce((t, r) => t + r.quante, 0);
 	const html = !righe.length
 		? ''
-		: `<h2>Negozio, categoria e persona <small>${pronte} spese complete su ${confermate.length}</small></h2>` +
-			(aperte.length ? `<ul>${aperte.map((r) => r.html).join('')}</ul>` : '') +
+		: `<h2>${titolo} <small>${pronte} spese complete su ${confermate.length}</small>${aperte.length > 1 ? ` <button type="button" class="tutte" data-elenco="${id}">Conferma tutte le righe già compilate</button>` : ''}</h2>` +
+			(aperte.length ? `<ul id="${id}">${aperte.map((r) => r.html).join('')}</ul>` : '') +
 			(fatte.length
-				? `<details data-apri="fatti"><summary>Già confermati: ${fatte.length}</summary><ul>${fatte.map((r) => r.html).join('')}</ul></details>`
+				? `<details data-apri="fatti-${id}"><summary>Già confermati: ${fatte.length}</summary><ul>${fatte.map((r) => r.html).join('')}</ul></details>`
 				: '');
 	return { html, aperte: aperte.length };
 }
@@ -252,16 +296,14 @@ function domande(letti: DocumentoLetto[]) {
 		const deciso = intestatari[conto];
 		const nomi = new Set(suoi.flatMap(({ d }) => d.intestatario?.valore ?? []));
 		const proposto = deciso ?? (nomi.size === 1 ? [...nomi][0] : '');
-		if (!deciso) aperte++;
-		return `<li class="${deciso ? '' : 'dubbio'}" data-conto="${esc(conto)}"><b>${esc(conto)}</b> <span>${suoi
+		const fondo = fondiCarte[conto] ?? '';
+		const completo = deciso && fondo;
+		if (!completo) aperte++;
+		return `<li class="${completo ? '' : 'dubbio'}" data-conto="${esc(conto)}"><b>${esc(conto)}</b> <span>${suoi
 			.map(({ n }) => `<a href="#d${n}">n. ${n}</a>`)
 			.join(
 				', '
-			)}</span> <select aria-label="Intestatario di ${esc(conto)}"><option value="">di chi è?</option>${noti.persone
-			.map((p) => `<option${p === proposto ? ' selected' : ''}>${esc(p)}</option>`)
-			.join(
-				''
-			)}</select> <button type="button" class="intesta">${deciso ? 'Cambia' : 'Conferma'}</button></li>`;
+			)}</span> ${scegli('persona', noti.persone, proposto, 'di chi è?')} ${scegli('fondo', noti.fondi, fondo, 'da quale fondo si paga?')} <button type="button" class="intesta">${completo ? 'Cambia' : 'Conferma'}</button></li>`;
 	});
 
 	const voce = (v: { n: number; testo: string }) =>
@@ -273,14 +315,28 @@ function domande(letti: DocumentoLetto[]) {
 			`<button type="button" data-risposta="${valore}" aria-pressed="${r === valore}">${testo}</button>`;
 		return `<li class="${r ? '' : 'dubbio'}" data-chiave="${esc(c.chiave)}"><b>${giornoMese(c.a.data)} · ${euro(c.a.cent)} €</b> ${voce(c.a)} ${voce(c.b)} ${bottone('stessa', 'È la stessa spesa')} ${bottone('diverse', 'Sono due spese')}</li>`;
 	});
-	const completare = domandeNegozi(daCompletare(letti));
-	aperte += completare.aperte;
+	const nuove = domandeNegozi(
+		daCompletare(letti),
+		'Spese nuove: negozio, categoria, persona e fondo',
+		'nuove'
+	);
+	const ricatalogare = domandeNegozi(
+		vecchie,
+		'Spese già nel database: la categoria nuova',
+		'vecchie'
+	);
+	const passaggi = daRicatalogare.filter(passaggio).length;
+	aperte += nuove.aperte + ricatalogare.aperte;
 	const html =
 		(conti.length ? `<h2>Di chi sono le carte e i conti</h2><ul>${conti.join('')}</ul>` : '') +
 		(coppie.length
 			? `<h2>Stessa data e stesso importo: è una spesa sola?</h2><ul>${coppie.join('')}</ul>`
 			: '') +
-		completare.html;
+		nuove.html +
+		ricatalogare.html +
+		(passaggi
+			? `<p>${passaggi} spese già nel database sembrano passaggi tra fondi (saldo della carta, prelievi): restano come sono, le vediamo con le entrate.</p>`
+			: '');
 	const di = Object.fromEntries(estratti.map(({ d, conto }) => [d.id, intestatari[conto] ?? '']));
 	return { html, aperte, di, categorie: categorieNote() };
 }
@@ -372,11 +428,28 @@ async function completa(l,dati){
 	for(const e of l.querySelectorAll(':scope > input,:scope > select'))dati[e.name]=e.value.trim();
 	await rispondi(dati,l);
 }
-async function rispondi(dati,l){
+// solo le righe a cui non manca niente; una categoria nuova si chiede comunque
+async function confermaTutte(id){
+	const pronte=[...document.getElementById(id).children].filter(l=>{
+		const v=n=>l.querySelector(':scope > [name='+n+']')?.value.trim();
+		return v('categoria')&&v('esercente')!==''&&(v('persona')!==''||l.dataset.gruppo.startsWith('mov '));
+	});
+	if(!pronte.length)return alert('Nessuna riga è completa: manca la categoria o la persona.');
+	if(!confirm('Confermi '+pronte.length+(pronte.length===1?' riga così com’è?':' righe così come le vedi?')))return;
+	for(const l of pronte){
+		const dati={gruppo:l.dataset.gruppo};
+		for(const e of l.querySelectorAll(':scope > input,:scope > select'))dati[e.name]=e.value.trim();
+		if(!await manda(dati,l))break;
+	}
+	await chiedi();
+}
+async function rispondi(dati,l){if(await manda(dati,l))await chiedi()}
+async function manda(dati,l){
 	const r=await fetch('/rispondi',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(dati)}).catch(()=>null);
-	if(r&&r.status===409){if(confirm(await r.text()))await rispondi({...dati,nuova:true},l);return}
+	if(r&&r.status===409){return confirm(await r.text())?manda({...dati,nuova:true},l):false}
 	if(r&&r.ok&&l)for(const k of [...bozze.keys()])if(k.startsWith(idRiga(l)))bozze.delete(k);
-	if(!r||!r.ok)alert('Non salvato: '+(r?await r.text():'il programma è spento'));else await chiedi();
+	if(!r||!r.ok)alert('Non salvato: '+(r?await r.text():'il programma è spento'));
+	return !!r&&r.ok;
 }
 async function salva(a,esito){
 	const f=a.querySelector('form'),d={esito,id:a.dataset.id,movimenti:[]};
@@ -391,7 +464,8 @@ async function salva(a,esito){
 document.addEventListener('submit',e=>{e.preventDefault();salva(e.target.closest('article'),'giusto')});
 document.addEventListener('click',e=>{
 	if(e.target.matches('.scarta'))salva(e.target.closest('article'),'scartato');
-	if(e.target.matches('.intesta')){const l=e.target.closest('li');rispondi({conto:l.dataset.conto,persona:l.querySelector('select').value},l)}
+	if(e.target.matches('.intesta')){const l=e.target.closest('li');completa(l,{conto:l.dataset.conto})}
+	if(e.target.matches('.tutte'))confermaTutte(e.target.dataset.elenco);
 	if(e.target.matches('.negozio')){const l=riga(e.target);completa(l,{gruppo:l.dataset.gruppo})}
 	if(e.target.matches('.eccezione')){const l=riga(e.target);completa(l,{spesa:l.dataset.spesa})}
 	if(e.target.matches('[data-risposta]'))rispondi({chiave:e.target.closest('li').dataset.chiave,risposta:e.target.dataset.risposta});
@@ -460,33 +534,38 @@ const server = createServer(async (req, res) => {
 			const r = JSON.parse(corpo) as Record<string, string>;
 			if (r.conto) {
 				if (!noti.persone.includes(r.persona)) return testo(400, 'scegli una persona');
+				if (!noti.fondi.includes(r.fondo)) return testo(400, 'scegli il fondo su cui è addebitata');
 				intestatari[r.conto] = r.persona;
+				fondiCarte[r.conto] = r.fondo;
 				scrivi('intestatari.json', intestatari);
+				scrivi('fondi-carte.json', fondiCarte);
 			} else if (r.chiave && (r.risposta === 'stessa' || r.risposta === 'diverse')) {
 				doppioni[r.chiave] = r.risposta;
 				scrivi('doppioni.json', doppioni);
 			} else if (r.gruppo || r.spesa) {
-				const { categoria = '', persona = '', esercente = '' } = r;
+				const { categoria = '', persona = '', fondo = '', esercente = '' } = r;
 				if (persona && !noti.persone.includes(persona)) return testo(400, 'scegli una persona');
+				if (fondo && !noti.fondi.includes(fondo)) return testo(400, 'scegli un fondo');
 				if (categoria.length > 60 || esercente.length > 120) return testo(400, 'nome troppo lungo');
 				// una categoria nuova va voluta: un errore di battitura ne creerebbe una per sbaglio
 				const uguale = categorieNote().find((c) => c.toLowerCase() === categoria.toLowerCase());
 				if (categoria && !uguale && !r.nuova)
 					return testo(409, `La categoria "${categoria}" non esiste ancora. La aggiungo?`);
-				const scelta = { categoria: uguale ?? categoria, persona };
-				const confermate = daCompletare(letti);
+				const scelta = { categoria: uguale ?? categoria, persona, fondo };
+				const confermate = [...daCompletare(letti), ...vecchie];
 				if (r.gruppo) {
 					const g = gruppi(confermate).find((x) => x.chiave === r.gruppo);
 					if (!g) return testo(404, 'negozio non trovato: ricarica la pagina');
-					if (!esercente) return testo(400, 'manca il negozio');
+					const { tipo } = g.spese[0];
+					if (!esercente && tipo !== 'vec') return testo(400, 'manca il negozio');
 					if (!categoria) return testo(400, 'manca la categoria');
-					if (!persona && !g.spese[0].movimento) return testo(400, 'scegli una persona');
+					if (!persona && tipo === 'doc') return testo(400, 'scegli una persona');
 					negozi[r.gruppo] = { esercente, ...scelta, spese: g.spese.map((s) => s.chiave) };
 					scrivi('negozi.json', negozi);
 				} else {
 					if (!gruppi(confermate).some((g) => g.spese.some((s) => s.chiave === r.spesa)))
 						return testo(404, 'spesa non trovata: ricarica la pagina');
-					if (categoria || persona) eccezioni[r.spesa] = scelta;
+					if (categoria || persona || fondo) eccezioni[r.spesa] = scelta;
 					else delete eccezioni[r.spesa];
 					scrivi('eccezioni.json', eccezioni);
 				}

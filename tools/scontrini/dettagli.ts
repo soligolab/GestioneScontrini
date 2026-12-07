@@ -7,8 +7,9 @@ export interface Spesa {
 	chiave: string;
 	/** il negozio come è scritto sul documento o nell'estratto conto */
 	testo: string;
-	/** movimento di una carta: la persona può essere l'intestatario */
-	movimento: boolean;
+	/** movimento di una carta (persona e fondo possono essere quelli della carta), documento, o spesa già nel
+	 * database a cui manca solo la categoria nuova */
+	tipo: 'mov' | 'doc' | 'vec';
 }
 
 export interface Risposta {
@@ -16,6 +17,8 @@ export interface Risposta {
 	categoria: string;
 	/** vuota: l'intestatario della carta */
 	persona: string;
+	/** vuoto: quello della carta o, per gli altri documenti, non indicato */
+	fondo: string;
 	/** le spese per cui è stata confermata */
 	spese: string[];
 }
@@ -56,12 +59,11 @@ function rispostaVicina(chiave: string, risposte: Record<string, Risposta>): Ris
 export function raggruppaPerNegozio<T extends Spesa>(
 	spese: T[],
 	risposte: Record<string, Risposta>,
-	noti: NegozioNoto[]
+	noti: NegozioNoto[],
+	/** la categoria di un negozio secondo le regole scritte a mano, se ce n'è una */
+	categoriaDi: (testo: string) => string | undefined = () => undefined
 ): Gruppo<T>[] {
-	const gruppi = Map.groupBy(
-		spese,
-		(s) => `${s.movimento ? 'mov' : 'doc'} ${chiaveNome(s.testo) || s.testo}`
-	);
+	const gruppi = Map.groupBy(spese, (s) => `${s.tipo} ${chiaveNome(s.testo) || s.testo}`);
 	return [...gruppi].map(([chiave, sue]) => {
 		const data = risposte[chiave];
 		const vicina = data ?? rispostaVicina(chiave, risposte);
@@ -72,8 +74,9 @@ export function raggruppaPerNegozio<T extends Spesa>(
 			confermato: !!data && sue.every((s) => data.spese.includes(s.chiave)),
 			valori: {
 				esercente: vicina?.esercente ?? noto?.nome ?? sue[0].testo,
-				categoria: vicina?.categoria ?? noto?.categoria ?? '',
-				persona: vicina?.persona ?? ''
+				categoria: vicina?.categoria ?? categoriaDi(sue[0].testo) ?? noto?.categoria ?? '',
+				persona: vicina?.persona ?? '',
+				fondo: vicina?.fondo ?? ''
 			}
 		};
 	});
