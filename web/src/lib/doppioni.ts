@@ -32,7 +32,7 @@ export function chiaveNome(nome: string): string {
 }
 
 /** Distanza di modifica, fermandosi appena supera `limite`. */
-function distanza(a: string, b: string, limite: number): number {
+export function distanza(a: string, b: string, limite: number): number {
 	if (Math.abs(a.length - b.length) > limite) return limite + 1;
 	let prima = Array.from({ length: b.length + 1 }, (_, j) => j);
 	for (let i = 1; i <= a.length; i++) {
