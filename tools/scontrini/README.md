@@ -1,16 +1,21 @@
 # Scontrini di prova (solo in locale)
 
 Le foto vere degli scontrini servono a mettere a punto il parser (`web/src/lib/receipt-parser.ts`), ma
-**non entrano mai nel repo**, che è pubblico: `foto/` e `testo/` sono ignorate da git.
+**non entrano mai nel repo**, che è pubblico. Stanno tutte insieme in una cartella qualsiasi fuori dal repo
+(`foto/` e `testo/` qui dentro sono comunque ignorate da git), così come escono dal telefono.
 
 ```
-foto/
-  2026-11-20-supermercato/      una cartella per scontrino (nome libero)
-    1.jpg                       le foto in ordine: uno scontrino lungo può averne più d'una,
-    2.jpg                       meglio se ogni foto riprende le ultime righe della precedente
-    atteso.json                 i valori giusti, scritti a mano: { "data": "2026-11-20", "totale": "23,45", "piva": "…", "esercente": "…" }
-testo/                          il testo riconosciuto dall'OCR, generato dalle foto
+node tools/scontrini/leggi.ts <cartella delle foto> gruppi   mostra come divide le foto
+node tools/scontrini/leggi.ts <cartella delle foto>          le legge e scrive testo/<scontrino>/1.txt, 2.txt…
+node --test "tools/scontrini/*.test.ts"                      prove, con orari inventati
 ```
+
+Le foto si dividono da sole in scontrini con l'orario dello scatto (EXIF, o il nome del file): fino a 15
+secondi dalla foto precedente è lo stesso scontrino, oltre ne comincia un altro (`PAUSA=20` per cambiare).
+Per uno scontrino lungo ogni foto riprende le ultime righe della precedente. Le foto vanno trasferite come
+file originali: le app di messaggistica tolgono l'orario.
+
+Servono `exiftool`, ImageMagick e Tesseract con la lingua italiana.
 
 Le foto e il testo grezzo restano sul PC: non vanno dati nemmeno a un assistente IA in cloud. Si guardano
 solo i risultati anonimizzati. `web/src/lib/scontrino-testo.ts` ricava due testi:
