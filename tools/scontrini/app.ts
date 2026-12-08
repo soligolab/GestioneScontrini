@@ -10,3 +10,4 @@ registerHooks({
 export const { dividiDocumenti, leggiDocumento } =
 	await import('../../web/src/lib/receipt-parser.ts');
 export const { chiaveNome, distanza, simili } = await import('../../web/src/lib/doppioni.ts');
+export const { testoPerRicerca } = await import('../../web/src/lib/scontrino-testo.ts');

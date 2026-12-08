@@ -5,7 +5,11 @@ export interface Voce {
 	rif: string;
 	data: string;
 	cent: number;
+	/** letta da un documento e già importata */
+	importata?: boolean;
 }
+
+const nelDb = (v: Voce) => v.rif.startsWith('db:') || !!v.importata;
 
 export interface Coppia<T extends Voce> {
 	/** contiene anche data e importo: se uno dei due viene corretto, la domanda si rifà */
@@ -17,7 +21,6 @@ export interface Coppia<T extends Voce> {
 /** Tutte le coppie da chiarire. Due spese già nel database non si toccano: le ha inserite qualcuno così. */
 export function coppieDoppie<T extends Voce>(voci: T[]): Coppia<T>[] {
 	const gruppi = Map.groupBy(voci, (v) => `${v.data} ${v.cent}`);
-	const nelDb = (v: Voce) => v.rif.startsWith('db:');
 	return [...gruppi].flatMap(([uguali, gruppo]) =>
 		gruppo.flatMap((a, i) =>
 			gruppo
@@ -36,7 +39,7 @@ export function senzaDoppie<T extends Voce>(
 	voci: T[],
 	risposte: Record<string, 'stessa' | 'diverse'>
 ): T[] {
-	const peso = (v: Voce) => ['db:', 'doc:', 'mov:'].findIndex((p) => v.rif.startsWith(p));
+	const peso = (v: Voce) => (nelDb(v) ? 0 : v.rif.startsWith('doc:') ? 1 : 2);
 	const via = new Set<T>();
 	for (const { chiave, a, b } of coppieDoppie(voci))
 		if (risposte[chiave] === 'stessa') via.add(peso(a) <= peso(b) ? b : a);

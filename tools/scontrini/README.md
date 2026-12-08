@@ -8,6 +8,7 @@ e `<archivio>`.
 node tools/scontrini/leggi.ts <arrivo> <archivio>    legge le foto e sposta gli originali in <archivio>/foto
 node tools/scontrini/documenti.ts <archivio>         divide le foto in documenti e dice quali campi ha trovato
 node tools/scontrini/verifica.ts <archivio>          pagina locale: foto accanto ai campi, da confermare
+node tools/scontrini/importa.ts <archivio>           dice cosa entrerebbe nel database (con --scrivi lo fa)
 node --test "tools/scontrini/*.test.ts"              prove, con orari inventati
 ```
 
@@ -30,6 +31,12 @@ node --test "tools/scontrini/*.test.ts"              prove, con orari inventati
   categoria dismessa si ricatalogano nella stessa pagina; i passaggi tra fondi restano fuori.
 - `verifica.ts` scrive solo in `<archivio>` (`verificati.json`, `intestatari.json`,
   `fondi-carte.json`, `doppioni.json`, `negozi.json`, `eccezioni.json`): nel database non entra nulla.
+- `importa.ts --scrivi` fa un backup di PocketBase, poi crea le spese a cui non manca nessuna risposta e cambia la
+  categoria di quelle vecchie; toglie le categorie dismesse rimaste vuote. Si può ripetere: ogni spesa ha un id
+  ricavato dal documento, quindi non entra due volte, e le correzioni fatte nell'app restano. Una spesa importata e poi
+  eliminata nell'app rientrerebbe: nella pagina va segnata "Non è una spesa".
+- Con gli scontrini e le fatture entrano le foto (raddrizzate, senza posizione GPS) e il testo per la ricerca. Per i
+  movimenti della carta entra solo la riga: la foto dell'estratto conto resta nell'archivio.
 - Le foto vanno trasferite come file originali: le app di messaggistica tolgono l'orario dello scatto.
 
 Servono `exiftool`, ImageMagick e Tesseract con la lingua italiana.

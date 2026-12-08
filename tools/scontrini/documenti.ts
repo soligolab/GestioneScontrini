@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { Documento, EsercenteNoto, Movimento } from '../../web/src/lib/receipt-parser.ts';
 import { dividiDocumenti, leggiDocumento } from './app.ts';
 import type { Lettura } from './leggi.ts';
+import { accedi } from './pb.ts';
 import { raggruppa, type Foto } from './raggruppa.ts';
 
 export interface DocumentoLetto extends Documento {
@@ -40,32 +41,9 @@ export interface Noti {
 
 /** Quello che è già nel database; tutto vuoto senza le credenziali. Solo lettura. */
 export async function datiNoti(): Promise<Noti> {
-	const { PB_ADMIN_EMAIL: identity, PB_ADMIN_PASSWORD: password } = process.env;
-	if (!identity || !password)
-		return { esercenti: [], persone: [], categorie: [], fondi: [], spese: [] };
-	const url = (process.env.PB_URL ?? 'http://127.0.0.1:8090').replace(/\/$/, '');
-	const chiedi = async (percorso: string, init: RequestInit) => {
-		const r = await fetch(url + percorso, init);
-		if (!r.ok) throw new Error(`PocketBase ha risposto ${r.status}`);
-		return r.json();
-	};
-	const { token } = await chiedi('/api/collections/_superusers/auth-with-password', {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ identity, password })
-	});
-	const tutti = async <T>(collezione: string, campi: string): Promise<T[]> => {
-		const out: T[] = [];
-		for (let pagina = 1, pagine = 1; pagina <= pagine; pagina++) {
-			const r = await chiedi(
-				`/api/collections/${collezione}/records?perPage=500&page=${pagina}&sort=id&fields=${campi}`,
-				{ headers: { Authorization: token } }
-			);
-			out.push(...r.items);
-			pagine = r.totalPages;
-		}
-		return out;
-	};
+	const pb = await accedi();
+	if (!pb) return { esercenti: [], persone: [], categorie: [], fondi: [], spese: [] };
+	const { tutti } = pb;
 	const esercenti = await tutti<EsercenteNoto & { categoria_predefinita: string }>(
 		'esercenti',
 		'id,nome,piva,categoria_predefinita'
@@ -99,6 +77,15 @@ export async function datiNoti(): Promise<Noti> {
 			fondo: nome(fondi, s.fondo)
 		}))
 	};
+}
+
+/** Il testo di una foto secondo la lettura con più parole vere. */
+export function testoFoto(archivio: string, file: string): string {
+	const { letture }: Lettura = JSON.parse(
+		readFileSync(join(archivio, 'letture', file + '.json'), 'utf8')
+	);
+	const parole = (righe: string[]) => righe.join(' ').match(/\p{L}{3,}/gu)?.length ?? 0;
+	return letture.reduce((a, b) => (parole(b) > parole(a) ? b : a), []).join('\n');
 }
 
 export function documenti(

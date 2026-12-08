@@ -44,3 +44,11 @@ test('della stessa spesa resta una voce sola: database, poi documento, poi movim
 	assert.deepEqual(resta('diverse', v('mov:b:1'), v('doc:a')), ['mov:b:1', 'doc:a']);
 	assert.equal(senzaDoppie([v('mov:b:1'), v('doc:a')], {}).length, 2);
 });
+
+test('una voce già importata resta, anche se l’altra è un documento', () => {
+	const mov = { rif: 'mov:a:1', data: '2026-01-05', cent: 1250, importata: true };
+	const doc = { rif: 'doc:b', data: '2026-01-05', cent: 1250 };
+	const [{ chiave }] = coppieDoppie([doc, mov]);
+	assert.deepEqual(senzaDoppie([doc, mov], { [chiave]: 'stessa' }), [mov]);
+	assert.equal(coppieDoppie([{ ...doc, importata: true }, mov]).length, 0);
+});
