@@ -10,6 +10,8 @@ export interface Spesa {
 	/** movimento di una carta (persona e fondo possono essere quelli della carta), documento, o spesa già nel
 	 * database a cui manca solo la categoria nuova */
 	tipo: 'mov' | 'doc' | 'vec';
+	/** di chi è secondo il codice fiscale stampato: si propone */
+	di?: { persona: string; fondo: string };
 }
 
 export interface Risposta {
@@ -63,8 +65,15 @@ export function raggruppaPerNegozio<T extends Spesa>(
 	/** la categoria di un negozio secondo le regole scritte a mano, se ce n'è una */
 	categoriaDi: (testo: string) => string | undefined = () => undefined
 ): Gruppo<T>[] {
-	const gruppi = Map.groupBy(spese, (s) => `${s.tipo} ${chiaveNome(s.testo) || s.testo}`);
+	const gruppi = Map.groupBy(spese, (s) => {
+		const negozio = `${s.tipo} ${chiaveNome(s.testo) || s.testo}`;
+		// col codice fiscale stanno a parte, salvo quelle già confermate insieme alle altre
+		return !s.di || risposte[negozio]?.spese.includes(s.chiave)
+			? negozio
+			: `${negozio} · ${s.di.persona}`;
+	});
 	return [...gruppi].map(([chiave, sue]) => {
+		const { di } = sue[0];
 		const data = risposte[chiave];
 		const vicina = data ?? rispostaVicina(chiave, risposte);
 		const noto = negozioNoto(sue[0].testo, noti);
@@ -75,8 +84,8 @@ export function raggruppaPerNegozio<T extends Spesa>(
 			valori: {
 				esercente: vicina?.esercente ?? noto?.nome ?? sue[0].testo,
 				categoria: vicina?.categoria ?? categoriaDi(sue[0].testo) ?? noto?.categoria ?? '',
-				persona: vicina?.persona ?? '',
-				fondo: vicina?.fondo ?? ''
+				persona: (data ?? di ?? vicina)?.persona ?? '',
+				fondo: (data ?? di ?? vicina)?.fondo ?? ''
 			}
 		};
 	});

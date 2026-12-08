@@ -46,6 +46,8 @@ export function caricaRisposte(archivio: string) {
 			occasioni: [] as string[],
 			/** negozi che in realtà sono passaggi tra fondi (saldo della carta, prelievi): si vedranno con le entrate */
 			passaggi: '',
+			/** codice fiscale → di chi sono i documenti su cui è stampato e da quale fondo sono pagati */
+			codici: {} as Record<string, { persona: string; fondo: string }>,
 			...(carica('regole.json') as object)
 		}
 	};
@@ -66,6 +68,7 @@ export interface Confermata extends Voce {
 	conto: string;
 	/** per distinguere le spese vecchie dello stesso negozio */
 	nota?: string;
+	di?: { persona: string; fondo: string };
 }
 
 /** L'id che la spesa avrà nel database: sempre lo stesso, così non si può importare due volte. */
@@ -110,7 +113,12 @@ export function calcola(risposte: Risposte, tutti: Noti, letti: DocumentoLetto[]
 
 	const nelDatabase = new Set(tutti.spese.map((s) => s.id));
 	const confermate = letti
-		.flatMap((d, i) => speseDi(d, i + 1, verificati[d.id]))
+		.flatMap((d, i) =>
+			speseDi(d, i + 1, verificati[d.id]).map((s) => ({
+				...s,
+				di: s.tipo === 'doc' && d.codice ? regole.codici[d.codice] : undefined
+			}))
+		)
 		.map((s) => ({ ...s, importata: nelDatabase.has(idSpesa(s.chiave)) }));
 	const importate = new Set(confermate.map((s) => idSpesa(s.chiave)));
 	const voci = [

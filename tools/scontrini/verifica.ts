@@ -43,7 +43,7 @@ const { verificati, intestatari, fondiCarte, doppioni, negozi, eccezioni } = ris
 
 // si rilegge ogni volta che si apre la pagina: i dati del database cambiano con l'app e con importa.ts
 let noti = await datiNoti();
-const elenco = () => documenti(archivio, noti);
+const elenco = () => documenti(archivio, noti, Object.keys(risposte.regole.codici));
 
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const euro = (c: number | null | undefined) =>
@@ -153,7 +153,10 @@ function domandeNegozi(stato: Stato, confermate: Confermata[], titolo: string, i
 							return `<li data-spesa="${esc(s.chiave)}"><span>${una(s)}</span> ${categoria(e?.categoria ?? '', 'come il negozio')} ${vecchia ? '' : `${scegli('persona', noti.persone, e?.persona ?? '', 'come il negozio')} ${scegli('fondo', noti.fondi, e?.fondo ?? '', 'come il negozio')}`} <button type="button" class="eccezione">Salva</button></li>`;
 						})
 						.join('')}</ul></details>`;
-		const html = `<li class="${g.confermato ? '' : 'dubbio'}" data-gruppo="${esc(g.chiave)}"><span class="testo"><b>${esc(testo)}</b> ${g.spese.length === 1 ? una(g.spese[0]) : `${g.spese.length} spese · ${euro(g.spese.reduce((t, s) => t + s.cent, 0))} €`}${avviso}</span>
+		const codice = g.spese[0].di
+			? ` <i>C’è il codice fiscale di ${esc(g.spese[0].di.persona)}.</i>`
+			: '';
+		const html = `<li class="${g.confermato ? '' : 'dubbio'}" data-gruppo="${esc(g.chiave)}"><span class="testo"><b>${esc(testo)}</b> ${g.spese.length === 1 ? una(g.spese[0]) : `${g.spese.length} spese · ${euro(g.spese.reduce((t, s) => t + s.cent, 0))} €`}${codice}${avviso}</span>
 			${vecchia ? '' : `<input name="esercente" list="noti" maxlength="120" aria-label="Negozio" placeholder="negozio" value="${esc(g.valori.esercente)}">`} ${categoria(g.valori.categoria, 'categoria')} ${vecchia ? '' : `${scegli('persona', noti.persone, g.valori.persona, tipo === 'mov' ? 'chi ha la carta' : 'persona?')} ${scegli('fondo', noti.fondi, g.valori.fondo, tipo === 'mov' ? 'fondo della carta' : 'fondo: non indicato')}`} <button type="button" class="negozio">${g.confermato ? 'Cambia' : 'Conferma'}</button>${singole}</li>`;
 		return { html, confermato: g.confermato, quante: g.spese.length };
 	});

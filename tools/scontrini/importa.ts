@@ -32,7 +32,7 @@ if (!pb) {
 
 const risposte = caricaRisposte(archivio);
 const noti = await datiNoti();
-const letti = documenti(archivio, noti);
+const letti = documenti(archivio, noti, Object.keys(risposte.regole.codici));
 const stato = calcola(risposte, noti, letti);
 const nuove = pronte(risposte, stato, stato.nuove);
 const vecchie = pronte(risposte, stato, stato.vecchie);

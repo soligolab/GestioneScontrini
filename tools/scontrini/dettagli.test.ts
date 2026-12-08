@@ -72,3 +72,22 @@ test('le regole scritte a mano vincono sulla categoria usata finora, la risposta
 	assert.equal(chiedi({}), 'Tempo libero');
 	assert.equal(chiedi({ 'mov libreria finta': risposta([]) }), 'Casa');
 });
+
+test('col codice fiscale propone persona e fondo, a parte dalle altre spese del negozio', () => {
+	const di = { persona: 'Anna', fondo: 'Conto di Anna' };
+	const spese = [doc('1', 'Forno Prova'), { ...doc('2', 'Forno Prova'), di }];
+	const [senza, con] = raggruppaPerNegozio(spese, {}, NOTI);
+	assert.equal(senza.valori.persona, '');
+	assert.deepEqual([con.valori.persona, con.valori.fondo], ['Anna', 'Conto di Anna']);
+	assert.equal(con.confermato, false);
+	// già confermate insieme, con un'altra persona: vale la risposta
+	const insieme = raggruppaPerNegozio(
+		spese,
+		{ 'doc forno prova': risposta(['1', '2'], 'Bruno') },
+		NOTI
+	);
+	assert.deepEqual(
+		insieme.map((g) => [g.valori.persona, g.confermato]),
+		[['Bruno', true]]
+	);
+});

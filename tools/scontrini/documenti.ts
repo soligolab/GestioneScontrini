@@ -8,6 +8,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Documento, EsercenteNoto, Movimento } from '../../web/src/lib/receipt-parser.ts';
 import { dividiDocumenti, leggiDocumento } from './app.ts';
+import { trovaCodice } from './codici.ts';
 import type { Lettura } from './leggi.ts';
 import { accedi } from './pb.ts';
 import { raggruppa, type Foto } from './raggruppa.ts';
@@ -16,6 +17,8 @@ export interface DocumentoLetto extends Documento {
 	/** la prima foto: identifica il documento */
 	id: string;
 	foto: { file: string; rotazione: number }[];
+	/** il codice fiscale noto stampato sul documento */
+	codice?: string;
 }
 export type { Movimento };
 
@@ -90,7 +93,8 @@ export function testoFoto(archivio: string, file: string): string {
 
 export function documenti(
 	archivio: string,
-	{ esercenti, persone }: Pick<Noti, 'esercenti' | 'persone'>
+	{ esercenti, persone }: Pick<Noti, 'esercenti' | 'persone'>,
+	codici: string[] = []
 ): DocumentoLetto[] {
 	const dir = join(archivio, 'letture');
 	const letture = new Map<string, Lettura>();
@@ -105,6 +109,10 @@ export function documenti(
 		.map((g) => ({
 			id: g[0].file,
 			foto: g.map((f) => ({ file: f.file, rotazione: letture.get(f.file)!.rotazione })),
+			codice: trovaCodice(
+				g.flatMap((f) => letture.get(f.file)!.letture.flat()),
+				codici
+			),
 			...leggiDocumento(
 				g.map((f) => letture.get(f.file)!.letture),
 				{ oggi, esercenti, persone }
