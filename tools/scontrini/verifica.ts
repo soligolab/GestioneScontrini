@@ -132,6 +132,15 @@ const categorieNote = (stato: Stato) =>
 		])
 	].filter(Boolean);
 
+/** Cosa vale se non si sceglie: "Anna (carta 1234)"; con più carte diverse, "secondo la carta: Anna o Bruno". */
+function dellaCarta(spese: Confermata[], di: Record<string, string>, ignoto: string) {
+	const carte = [...new Set(spese.map((s) => s.conto))];
+	const valori = [...new Set(carte.map((c) => di[c]))];
+	if (valori.some((v) => !v)) return ignoto;
+	if (valori.length > 1) return esc(`secondo la carta: ${valori.join(' o ')}`);
+	return esc(carte.length > 1 ? `${valori[0]} (dalle carte)` : `${valori[0]} (${carte[0]})`);
+}
+
 /** Negozio, categoria, persona e fondo: una riga per negozio, con le eccezioni per le singole spese. */
 function domandeNegozi(stato: Stato, confermate: Confermata[], titolo: string, id: string) {
 	const categoria = (valore: string, segnaposto: string) =>
@@ -158,7 +167,7 @@ function domandeNegozi(stato: Stato, confermate: Confermata[], titolo: string, i
 			? ` <i>C’è il codice fiscale di ${esc(g.spese[0].di.persona)}.</i>`
 			: '';
 		const html = `<li class="${g.confermato ? '' : 'dubbio'}" data-gruppo="${esc(g.chiave)}"><span class="testo"><b>${esc(testo)}</b> ${g.spese.length === 1 ? una(g.spese[0]) : `${g.spese.length} spese · ${euro(g.spese.reduce((t, s) => t + s.cent, 0))} €`}${codice}${avviso}</span>
-			${vecchia ? '' : `<input name="esercente" list="noti" maxlength="120" aria-label="Negozio" placeholder="negozio" value="${esc(g.valori.esercente)}">`} ${categoria(g.valori.categoria, 'categoria')} ${vecchia ? '' : `${scegli('persona', noti.persone, g.valori.persona, tipo === 'mov' ? 'chi ha la carta' : 'persona?')} ${scegli('fondo', noti.fondi, g.valori.fondo, tipo === 'mov' ? 'fondo della carta' : 'fondo: non indicato')}`} <button type="button" class="negozio">${g.confermato ? 'Cambia' : 'Conferma'}</button>${singole}</li>`;
+			${vecchia ? '' : `<input name="esercente" list="noti" maxlength="120" aria-label="Negozio" placeholder="negozio" value="${esc(g.valori.esercente)}">`} ${categoria(g.valori.categoria, 'categoria')} ${vecchia ? '' : `${scegli('persona', noti.persone, g.valori.persona, tipo === 'mov' ? dellaCarta(g.spese, intestatari, 'chi ha la carta') : 'persona?')} ${scegli('fondo', noti.fondi, g.valori.fondo, tipo === 'mov' ? dellaCarta(g.spese, fondiCarte, 'fondo della carta') : 'fondo: non indicato')}`} <button type="button" class="negozio">${g.confermato ? 'Cambia' : 'Conferma'}</button>${singole}</li>`;
 		return { html, confermato: g.confermato, quante: g.spese.length };
 	});
 	const aperte = righe.filter((r) => !r.confermato);
