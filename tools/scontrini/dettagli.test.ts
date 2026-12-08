@@ -91,3 +91,22 @@ test('col codice fiscale propone persona e fondo, a parte dalle altre spese del 
 		[['Bruno', true]]
 	);
 });
+
+test('i movimenti riuniti dalle regole fanno una domanda sola', () => {
+	const negozio = 'Mercato Online';
+	const spese = ['1', '2'].map((c) => ({ ...mov(c, `MERCATO*COD${c}`), negozio }));
+	const gruppi = raggruppaPerNegozio(spese, {}, []);
+	assert.deepEqual(
+		gruppi.map((g) => [g.chiave, g.valori.esercente, g.spese.length]),
+		[['mov mercato online', negozio, 2]]
+	);
+	// una già confermata da sola resta confermata
+	const gia = raggruppaPerNegozio(spese, { 'mov mercato cod1': risposta(['1']) }, []);
+	assert.deepEqual(
+		gia.map((g) => [g.spese.length, g.confermato]),
+		[
+			[1, true],
+			[1, false]
+		]
+	);
+});

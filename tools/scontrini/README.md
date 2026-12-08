@@ -29,6 +29,8 @@ node --test "tools/scontrini/*.test.ts"              prove, con orari inventati
 - `regole.json` (facoltativo, scritto a mano): `{ "proposte": [["forno|pane", "Alimentari"]], "dismesse":
   ["Vecchia categoria"], "occasioni": [], "passaggi": "^prelievo" }`. Le spese già nel database senza categoria o con una
   categoria dismessa si ricatalogano nella stessa pagina; i passaggi tra fondi restano fuori.
+- Se nell'estratto conto il nome cambia a ogni acquisto (codici d'ordine), `"negozi": [["^mercato", "Mercato Online"]]`
+  riunisce quei movimenti in una domanda sola.
 - Sempre in `regole.json`, `"codici": { "<codice fiscale>": { "persona": "Anna", "fondo": "Conto di Anna" } }`: sui
   documenti con quel codice la pagina propone persona e fondo. I codici veri non vanno mai nel repo.
 - `verifica.ts` scrive solo in `<archivio>` (`verificati.json`, `intestatari.json`,

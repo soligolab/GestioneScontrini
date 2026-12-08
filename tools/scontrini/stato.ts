@@ -40,6 +40,8 @@ export function caricaRisposte(archivio: string) {
 		regole: {
 			/** [espressione, categoria]: vale la prima che corrisponde al nome del negozio */
 			proposte: [] as [string, string][],
+			/** [espressione, negozio]: riunisce i movimenti in cui il nome cambia ogni volta (codici d'ordine, OCR) */
+			negozi: [] as [string, string][],
 			/** categorie vecchie: non si propongono più e le loro spese si richiedono */
 			dismesse: [] as string[],
 			/** tra quelle dismesse, quelle di un'occasione: le loro spese restano separate dalle altre del negozio */
@@ -69,6 +71,7 @@ export interface Confermata extends Voce {
 	/** per distinguere le spese vecchie dello stesso negozio */
 	nota?: string;
 	di?: { persona: string; fondo: string };
+	negozio?: string;
 }
 
 /** L'id che la spesa avrà nel database: sempre lo stesso, così non si può importare due volte. */
@@ -138,6 +141,12 @@ export function calcola(risposte: Risposte, tutti: Noti, letti: DocumentoLetto[]
 	const passaggi = regole.passaggi ? new RegExp(regole.passaggi) : null;
 	const passaggio = (s: SpesaNota) => !!passaggi?.test(chiaveNome(s.esercente));
 
+	const alias = regole.negozi.map(([re, nome]) => ({ re: new RegExp(re), nome }));
+	const riunito = (s: Confermata) => {
+		const negozio =
+			s.tipo === 'mov' ? alias.find(({ re }) => re.test(chiaveNome(s.testo)))?.nome : undefined;
+		return negozio ? { negozio, nota: s.testo } : {};
+	};
 	const proposte = regole.proposte.map(([re, categoria]) => ({ re: new RegExp(re), categoria }));
 	return {
 		/** senza le categorie dismesse */
@@ -166,7 +175,7 @@ export function calcola(risposte: Risposte, tutti: Noti, letti: DocumentoLetto[]
 		categorie: tutti.categorie.filter((c) => !dismessa(c)),
 		gruppi: (spese: Confermata[]) =>
 			raggruppaPerNegozio(
-				spese.map((s) => ({ ...s, tipo: s.tipo as 'mov' | 'doc' | 'vec' })),
+				spese.map((s) => ({ ...s, ...riunito(s), tipo: s.tipo as 'mov' | 'doc' | 'vec' })),
 				negozi,
 				esercenti,
 				(testo) => proposte.find(({ re }) => re.test(chiaveNome(testo)))?.categoria

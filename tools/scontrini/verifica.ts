@@ -137,7 +137,8 @@ function domandeNegozi(stato: Stato, confermate: Confermata[], titolo: string, i
 	const categoria = (valore: string, segnaposto: string) =>
 		`<input name="categoria" list="categorie" maxlength="60" aria-label="Categoria" placeholder="${segnaposto}" value="${esc(valore)}">`;
 	const righe = stato.gruppi(confermate).map((g) => {
-		const { tipo, testo } = g.spese[0];
+		const { tipo } = g.spese[0];
+		const testo = g.spese[0].negozio ?? g.spese[0].testo;
 		const vecchia = tipo === 'vec';
 		const una = (s: Confermata) =>
 			`${s.n ? `<a href="#d${s.n}">n. ${s.n}</a> ` : ''}${giornoMese(s.data)} · ${euro(s.cent)} €${s.nota ? ` · ${esc(s.nota)}` : ''}`;

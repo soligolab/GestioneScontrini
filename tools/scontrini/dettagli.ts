@@ -12,6 +12,8 @@ export interface Spesa {
 	tipo: 'mov' | 'doc' | 'vec';
 	/** di chi è secondo il codice fiscale stampato: si propone */
 	di?: { persona: string; fondo: string };
+	/** il negozio secondo le regole, se il testo cambia a ogni acquisto (codici d'ordine) */
+	negozio?: string;
 }
 
 export interface Risposta {
@@ -66,24 +68,28 @@ export function raggruppaPerNegozio<T extends Spesa>(
 	categoriaDi: (testo: string) => string | undefined = () => undefined
 ): Gruppo<T>[] {
 	const gruppi = Map.groupBy(spese, (s) => {
-		const negozio = `${s.tipo} ${chiaveNome(s.testo) || s.testo}`;
+		const chiave = (testo: string) => `${s.tipo} ${chiaveNome(testo) || testo}`;
+		// una risposta già data resta valida
+		const gia = risposte[chiave(s.testo)]?.spese.includes(s.chiave);
+		const negozio = chiave(gia ? s.testo : (s.negozio ?? s.testo));
 		// col codice fiscale stanno a parte, salvo quelle già confermate insieme alle altre
 		return !s.di || risposte[negozio]?.spese.includes(s.chiave)
 			? negozio
 			: `${negozio} · ${s.di.persona}`;
 	});
 	return [...gruppi].map(([chiave, sue]) => {
-		const { di } = sue[0];
+		const { di, negozio, testo: scritto } = sue[0];
+		const testo = negozio ?? scritto;
 		const data = risposte[chiave];
 		const vicina = data ?? rispostaVicina(chiave, risposte);
-		const noto = negozioNoto(sue[0].testo, noti);
+		const noto = negozioNoto(testo, noti);
 		return {
 			chiave,
 			spese: sue,
 			confermato: !!data && sue.every((s) => data.spese.includes(s.chiave)),
 			valori: {
-				esercente: vicina?.esercente ?? noto?.nome ?? sue[0].testo,
-				categoria: vicina?.categoria ?? categoriaDi(sue[0].testo) ?? noto?.categoria ?? '',
+				esercente: vicina?.esercente ?? noto?.nome ?? testo,
+				categoria: vicina?.categoria ?? categoriaDi(testo) ?? noto?.categoria ?? '',
 				persona: (data ?? di ?? vicina)?.persona ?? '',
 				fondo: (data ?? di ?? vicina)?.fondo ?? ''
 			}
