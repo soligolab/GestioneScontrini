@@ -7,8 +7,10 @@
 // categoria e persona) ed eccezioni.json (le singole spese diverse dalle altre dello stesso negozio).
 // Da <archivio>/regole.json, se c'è, prende le categorie da proporre (vedi README).
 // Non scrive nel database.
-// Risponde solo a questo PC. Le stesse variabili d'ambiente di documenti.ts per gli esercenti noti.
+// Risponde solo a questo PC. Con ASCOLTA=<indirizzo del PC nella rete di casa> risponde anche al telefono, a chi
+// apre una volta l'indirizzo con la chiave che stampa all'avvio (cambia a ogni avvio). Le stesse variabili d'ambiente di documenti.ts per gli esercenti noti.
 import { execFile } from 'node:child_process';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { existsSync, renameSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
@@ -37,6 +39,12 @@ import {
 
 const esegui = promisify(execFile);
 const PORTA = Number(process.env.PORTA ?? 8095);
+/** Dalla rete di casa solo chi ha la chiave; il PC stesso entra senza. */
+const ASCOLTA = process.env.ASCOLTA;
+const CHIAVE = randomBytes(18).toString('base64url');
+const BISCOTTO = 'verifica';
+const stessa = (a: string | null | undefined) =>
+	!!a && a.length === CHIAVE.length && timingSafeEqual(Buffer.from(a), Buffer.from(CHIAVE));
 const archivio = process.argv[2];
 if (!archivio || !existsSync(archivio)) {
 	console.error('Uso: node tools/scontrini/verifica.ts <archivio>');
@@ -445,10 +453,26 @@ const server = createServer(async (req, res) => {
 		res.writeHead(stato, { 'Content-Type': tipo, 'Cache-Control': 'no-store' }).end(corpo);
 	const testo = (stato: number, t: string) => rispondi(stato, 'text/plain; charset=utf-8', t);
 	try {
-		// solo questo PC, anche contro pagine web che provano a chiamare questo indirizzo
-		if (![`127.0.0.1:${PORTA}`, `localhost:${PORTA}`].includes(req.headers.host ?? ''))
-			return testo(403, 'no');
+		// solo gli indirizzi giusti, anche contro pagine web che provano a chiamare questo indirizzo
+		const host = req.headers.host ?? '';
+		const locale = [`127.0.0.1:${PORTA}`, `localhost:${PORTA}`].includes(host);
+		if (!locale && host !== `${ASCOLTA}:${PORTA}`) return testo(403, 'no');
 		const url = new URL(req.url ?? '/', `http://127.0.0.1:${PORTA}`);
+		if (!locale) {
+			if (stessa(url.searchParams.get('chiave'))) {
+				res.writeHead(303, {
+					Location: '/',
+					'Set-Cookie': `${BISCOTTO}=${CHIAVE}; HttpOnly; SameSite=Strict; Path=/`
+				});
+				return res.end();
+			}
+			const biscotto = (req.headers.cookie ?? '')
+				.split(/;\s*/)
+				.find((c) => c.startsWith(`${BISCOTTO}=`))
+				?.slice(BISCOTTO.length + 1);
+			if (!stessa(biscotto))
+				return testo(403, 'serve la chiave: apri l’indirizzo stampato all’avvio');
+		}
 		if (['/', '/salva'].includes(url.pathname)) noti = await datiNoti();
 		const letti = elenco();
 		const conti = estrattiConto(archivio);
@@ -603,3 +627,7 @@ const server = createServer(async (req, res) => {
 	}
 });
 server.listen(PORTA, '127.0.0.1', () => console.log(`Apri http://127.0.0.1:${PORTA}`));
+if (ASCOLTA)
+	createServer((req, res) => server.emit('request', req, res)).listen(PORTA, ASCOLTA, () =>
+		console.log(`Dal telefono, nella rete di casa: http://${ASCOLTA}:${PORTA}/?chiave=${CHIAVE}`)
+	);
