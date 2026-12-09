@@ -5,7 +5,8 @@ repo**, che è pubblico: stanno in due cartelle qualsiasi fuori da qui, `<arrivo
 e `<archivio>`.
 
 ```
-node tools/scontrini/leggi.ts <arrivo> <archivio>    legge le foto e sposta gli originali in <archivio>/foto
+node tools/scontrini/leggi.ts <arrivo> <archivio>    legge le foto e sposta gli originali in <archivio>/foto;
+                                                     le liste movimenti dei conti (PDF) vanno in <archivio>/conti
 node tools/scontrini/documenti.ts <archivio>         divide le foto in documenti e dice quali campi ha trovato
 node tools/scontrini/verifica.ts <archivio>          pagina locale: foto accanto ai campi, da confermare
 node tools/scontrini/importa.ts <archivio>           dice cosa entrerebbe nel database (con --scrivi lo fa)

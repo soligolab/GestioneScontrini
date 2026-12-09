@@ -25,6 +25,8 @@ import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { promisify } from 'node:util';
 import { componiRighe, type Parola } from '../../web/src/lib/ocr-righe.ts';
+import { leggiListaMovimenti } from './app.ts';
+import { impronta as improntaFile, testoPdf } from './conti.ts';
 import { orarioScatto } from './raggruppa.ts';
 
 const esegui = promisify(execFile);
@@ -202,6 +204,11 @@ async function main() {
 
 	const tutti = readdirSync(arrivo).filter((f) => statSync(join(arrivo, f)).isFile());
 	const immagini = tutti.filter((f) => IMMAGINI.has(extname(f).toLowerCase())).sort();
+	const pdf = spostaPdf(
+		arrivo,
+		archivio,
+		tutti.filter((f) => extname(f).toLowerCase() === '.pdf')
+	);
 	const pronte = immagini.filter((f) => Date.now() - statSync(join(arrivo, f)).ctimeMs > 60_000);
 	const conta = { lette: 0, scure: 0, doppie: 0, omonime: 0, errori: 0 };
 
@@ -236,10 +243,42 @@ async function main() {
 		[conta.doppie, 'già in archivio, identiche: lasciate in arrivo'],
 		[conta.omonime, 'con un nome già usato da un’altra foto: lasciate in arrivo'],
 		[conta.errori, 'non lette per un errore: lasciate in arrivo'],
-		[immagini.length - pronte.length, 'appena arrivate: rilancia tra un minuto'],
-		[tutti.length - immagini.length, 'file che non sono foto: ignorati']
+		[immagini.length - pronte.length + pdf.recenti, 'appena arrivati: rilancia tra un minuto'],
+		[pdf.conti, 'liste movimenti di un conto spostate in archivio/conti'],
+		[pdf.doppi, 'PDF già in archivio: lasciati in arrivo'],
+		[
+			pdf.altri,
+			'PDF che non sono liste movimenti di un conto: non ancora gestiti, lasciati in arrivo'
+		],
+		[tutti.length - immagini.length - pdf.totale, 'file che non sono foto né PDF: ignorati']
 	];
 	for (const [n, testo] of avvisi) if (n) console.log(`${n} ${testo}`);
+}
+
+const listaMovimenti = (file: string) => {
+	try {
+		return !!leggiListaMovimenti(testoPdf(file));
+	} catch {
+		return false; // PDF rovinato o senza testo
+	}
+};
+
+/** Le liste movimenti dei conti (PDF con il testo) vanno in <archivio>/conti; gli altri PDF restano dove sono. */
+function spostaPdf(arrivo: string, archivio: string, file: string[]) {
+	const dir = join(archivio, 'conti');
+	mkdirSync(dir, { recursive: true });
+	const conta = { conti: 0, doppi: 0, altri: 0, recenti: 0, totale: file.length };
+	const giaQui = new Set(readdirSync(dir).map((f) => improntaFile(join(dir, f))));
+	for (const f of file) {
+		const origine = join(arrivo, f);
+		if (giaQui.has(improntaFile(origine)) || existsSync(join(dir, f))) conta.doppi++;
+		else if (Date.now() - statSync(origine).ctimeMs < 60_000) conta.recenti++;
+		else if (listaMovimenti(origine)) {
+			renameSync(origine, join(dir, f));
+			conta.conti++;
+		} else conta.altri++;
+	}
+	return conta;
 }
 
 if (import.meta.main) await main();
