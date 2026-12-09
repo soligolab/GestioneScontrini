@@ -32,6 +32,8 @@ export interface EsercenteNoto {
 export interface Documento {
 	tipo: TipoDocumento;
 	data: Campo<string> | null;
+	/** "HH:MM" scritta accanto alla data, se c'è: serve ad abbinare lo scontrino al movimento del conto */
+	ora: Campo<string> | null;
 	totale_cent: Campo<number> | null;
 	piva: Campo<string> | null;
 	/** `id` se è un esercente già in anagrafica */
@@ -89,14 +91,25 @@ const giorno = (a: number, m: number, g: number) =>
 	`${a}-${String(m).padStart(2, '0')}-${String(g).padStart(2, '0')}`;
 
 /** Le date valide di una riga, non future e non più vecchie di 15 anni rispetto a `oggi`. */
-export function date(riga: string, oggi: string): { data: string; conOra: boolean }[] {
+export function date(
+	riga: string,
+	oggi: string
+): { data: string; conOra: boolean; ora?: string }[] {
 	return [...riga.matchAll(DATA)].flatMap(([, g, , m, a, ora]) => {
 		const anno = a.length === 2 ? 2000 + Number(a) : Number(a);
 		const d = new Date(Date.UTC(anno, Number(m) - 1, Number(g)));
 		const data = giorno(anno, Number(m), Number(g));
 		const esiste = d.getUTCMonth() === Number(m) - 1 && d.getUTCDate() === Number(g);
 		if (!esiste || data > oggi || anno < Number(oggi.slice(0, 4)) - 15) return [];
-		return [{ data, conOra: !!ora }];
+		const [h, min] = ora?.split(/[:.]/).map(Number) ?? [];
+		const valida = ora !== undefined && h <= 23;
+		return [
+			{
+				data,
+				conOra: !!ora,
+				...(valida && { ora: `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}` })
+			}
+		];
 	});
 }
 
@@ -221,19 +234,39 @@ function cercaTotale(letture: string[][]): Voti<number> {
 const DATA_ALTRUI =
 	/scad|nat[oa] |nascita|dpr|d\.p\.r|d\.? ?lgs|\bd\.?m\.?\b|\bart\b|legge|autorizz|entro il|iscri|valuta/;
 
-function cercaData(letture: string[][], oggi: string): Voti<string> {
+/** Un orario da solo su una riga ("ORE 17:05"), quando la data sta nella riga prima. */
+const ORA_SOLA = /^\D{0,8}?\b([01]?\d|2[0-3])[:.]([0-5]\d)\b(?![.,]\d)/;
+
+function cercaData(letture: string[][], oggi: string) {
 	const voti = new Voti<string>();
+	/** "AAAA-MM-GG HH:MM" */
+	const ore = new Voti<string>();
 	letture.forEach((righe, l) => {
 		righe.forEach((riga, i) => {
 			const n = normalizza(riga);
 			if (DATA_ALTRUI.test(n)) return;
 			const etichetta = /\bdata\b|emess[ao]|\bdel\b/;
 			const vicina = etichetta.test(n) || etichetta.test(normalizza(righe[i - 1] ?? ''));
-			for (const { data, conOra } of date(riga, oggi))
+			for (const { data, conOra, ora } of date(riga, oggi)) {
 				voti.aggiungi(data, 1 + (conOra ? 3 : 0) + (vicina ? 2 : 0), `${l}/${i}`);
+				const sotto = conOra ? null : ORA_SOLA.exec(righe[i + 1] ?? '');
+				const trovata = ora ?? (sotto && `${sotto[1].padStart(2, '0')}:${sotto[2]}`);
+				if (trovata) ore.aggiungi(`${data} ${trovata}`, 1, `${l}/${i}`);
+			}
 		});
 	});
-	return voti;
+	return { voti, ore };
+}
+
+/** L'ora scritta con la data scelta; se ne compaiono di diverse, la più votata e da controllare. */
+function oraDi(data: Campo<string> | null, ore: Voti<string>): Campo<string> | null {
+	if (!data) return null;
+	const sue = ore.classifica.filter((o) => o.startsWith(data.valore + ' '));
+	if (!sue.length) return null;
+	return {
+		valore: sue[0].slice(11),
+		sicuro: sue.length === 1 && !!ore.vincitore?.sicuro && data.sicuro
+	};
 }
 
 // --- negozio ---
@@ -551,6 +584,7 @@ export function leggiDocumento(
 		return {
 			tipo,
 			data: dataEstratto.vincitore,
+			ora: null,
 			totale_cent: saldi.vincitore,
 			piva: null,
 			esercente: null,
@@ -561,9 +595,12 @@ export function leggiDocumento(
 		};
 	}
 	const piva = cercaPiva(letture).vincitore;
+	const trovate = cercaData(letture, oggi);
+	const data = trovate.voti.vincitore;
 	return {
 		tipo,
-		data: cercaData(letture, oggi).vincitore,
+		data,
+		ora: oraDi(data, trovate.ore),
 		totale_cent: cercaTotale(letture).vincitore,
 		piva,
 		esercente: cercaEsercente(letture, piva?.valore, esercenti),

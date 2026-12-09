@@ -49,7 +49,9 @@ describe('importi, date e P.IVA', () => {
 		expect(importi('20/11/2026 20.11.2026 01234567897')).toEqual([]);
 	});
 	it('date valide, non future', () => {
-		expect(date('Data 20/11/2026 ora 18:42', oggi)).toEqual([{ data: '2026-11-20', conOra: true }]);
+		expect(date('Data 20/11/2026 ora 18:42', oggi)).toEqual([
+			{ data: '2026-11-20', conOra: true, ora: '18:42' }
+		]);
 		expect(date('20-11-26', oggi)).toEqual([{ data: '2026-11-20', conOra: false }]);
 		expect(date('31/02/2026 e 08/12/2026 e 01/01/1999', oggi)).toEqual([]);
 	});
@@ -100,6 +102,24 @@ describe('scontrino', () => {
 			data: { valore: '2026-11-18' },
 			totale_cent: { valore: 3590, sicuro: true }
 		});
+	});
+	it('l’ora accanto alla data, o da sola sulla riga sotto; mai l’ora di un’altra data', () => {
+		expect(
+			leggi('TOTALE 7,30\nDATA 18/11/26 ORA 17:05', 'TOTALE 7,30\n18/11/2026 17.05').ora
+		).toEqual({
+			valore: '17:05',
+			sicuro: true
+		});
+		expect(leggi('TOTALE 7,30\n18/11/2026\nORE 9:41').ora?.valore).toBe('09:41');
+		expect(leggi('TOTALE 7,30\nDATA 18/11/2026').ora).toBeNull();
+		// un orario sulla riga di un'altra data non è quello dello scontrino
+		const d = leggi(
+			'Data 18/11/2026 ore 10:00',
+			'Data 18/11/2026',
+			'Scadenza garanzia 18/11/2028 10:00'
+		);
+		expect(d.ora?.valore).toBe('10:00');
+		expect(d.data?.valore).toBe('2026-11-18');
 	});
 	it('importo finito sulla riga sotto', () => {
 		const d = leggi('DOCUMENTO COMMERCIALE\nTOTALE COMPLESSIVO\n7,30');
