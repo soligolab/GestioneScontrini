@@ -109,7 +109,10 @@ test('la registrazione pubblica è chiusa', async () => {
 });
 
 test('un anonimo non vede né crea nulla', async () => {
-	for (const c of ['spese', 'persone', 'categorie', 'esercenti', 'fondi']) {
+	for (const c of [
+		...['spese', 'persone', 'categorie', 'esercenti', 'fondi'],
+		...['estratti', 'movimenti', 'entrate', 'trasferimenti']
+	]) {
 		const list = await api('GET', `/api/collections/${c}/records`);
 		assert.ok(list.status !== 200 || list.json.items.length === 0, `${c}: ${JSON.stringify(list.json)}`);
 	}
@@ -297,4 +300,100 @@ test("l'unione rifiuta anonimi, tipi sconosciuti e voci inesistenti, senza tocca
 	assert.equal(r.status, 404, JSON.stringify(r.json));
 	const ancora = await api('GET', `/api/collections/categorie/records/${a.id}`, { token: anna.token });
 	assert.equal(ancora.status, 200);
+});
+
+async function conto(token, extra = {}) {
+	return nuovo(token, 'fondi', { nome: `Conto ${Math.random()}`, tipo: 'conto', ...extra });
+}
+
+async function estratto(token, fondo) {
+	return nuovo(token, 'estratti', {
+		fondo,
+		dal: '2026-01-01',
+		al: '2026-01-31',
+		chiave: `e${Math.random()}`
+	});
+}
+
+test('un movimento si collega a una sola cosa; eliminata la spesa, il movimento resta', async () => {
+	const { anna } = utenti;
+	const { persona, esercente } = await creaAnagrafiche(anna.token);
+	const c = await conto(anna.token);
+	const e = await estratto(anna.token, c.id);
+	const spesa = await nuovo(anna.token, 'spese', {
+		...{ data: '2026-01-05', importo_cent: 1250, persona, esercente },
+		...{ fondo: c.id, inserita_da: anna.id }
+	});
+	const entrata = await nuovo(anna.token, 'entrate', {
+		...{ data: '2026-01-27', importo_cent: 150000, fondo: c.id, persona },
+		...{ fonte: 'Stipendio', inserita_da: anna.id }
+	});
+	const base = { fondo: c.id, estratto: e.id, data: '2026-01-05', importo_cent: -1250 };
+	const doppio = await api('POST', '/api/collections/movimenti/records', {
+		token: anna.token,
+		body: { ...base, chiave: `m${Math.random()}`, spesa: spesa.id, entrata: entrata.id }
+	});
+	assert.equal(doppio.status, 400);
+	const m = await nuovo(anna.token, 'movimenti', {
+		...{ ...base, ora: '18:42', chiave: `m${Math.random()}`, spesa: spesa.id }
+	});
+	const ripetuto = await api('POST', '/api/collections/movimenti/records', {
+		token: anna.token,
+		body: { ...base, chiave: m.chiave }
+	});
+	assert.equal(ripetuto.status, 400, 'la stessa chiave non entra due volte');
+
+	const via = await api('DELETE', `/api/collections/spese/records/${spesa.id}`, { token: anna.token });
+	assert.equal(via.status, 204, JSON.stringify(via.json));
+	const resta = await api('GET', `/api/collections/movimenti/records/${m.id}`, { token: anna.token });
+	assert.equal(resta.status, 200);
+	assert.equal(resta.json.spesa, '');
+});
+
+test('entrate e passaggi: importo positivo, due fondi diversi, entrata a proprio nome', async () => {
+	const { anna, bruno } = utenti;
+	const a = await conto(anna.token);
+	const b = await conto(anna.token);
+	const crea = (collezione, body) =>
+		api('POST', `/api/collections/${collezione}/records`, { token: anna.token, body });
+	const passaggio = { data: '2026-01-10', importo_cent: 5000, da: a.id, a: b.id };
+	assert.equal((await crea('trasferimenti', passaggio)).status, 200);
+	assert.equal((await crea('trasferimenti', { ...passaggio, a: a.id })).status, 400);
+	assert.equal((await crea('trasferimenti', { ...passaggio, importo_cent: -5000 })).status, 400);
+	const entrata = { data: '2026-01-10', importo_cent: 100, fondo: a.id };
+	assert.equal((await crea('entrate', { ...entrata, inserita_da: bruno.id })).status, 400);
+	assert.equal((await crea('entrate', { ...entrata, importo_cent: 0, inserita_da: anna.id })).status, 400);
+	assert.equal((await crea('entrate', { ...entrata, inserita_da: anna.id })).status, 200);
+});
+
+test('una carta si paga da un conto; unire due conti sposta tutto, i passaggi tra loro lo impediscono', async () => {
+	const { anna } = utenti;
+	const giusto = await conto(anna.token);
+	const doppio = await conto(anna.token, { numero: '1234' });
+	const carta = await conto(anna.token, { tipo: 'carta', paga_da: doppio.id });
+	const se = await api('PATCH', `/api/collections/fondi/records/${carta.id}`, {
+		token: anna.token,
+		body: { paga_da: carta.id }
+	});
+	assert.equal(se.status, 400);
+	const e = await estratto(anna.token, doppio.id);
+	await nuovo(anna.token, 'movimenti', {
+		...{ fondo: doppio.id, estratto: e.id, data: '2026-01-02', importo_cent: -900 },
+		chiave: `m${Math.random()}`
+	});
+	const p = await nuovo(anna.token, 'trasferimenti', {
+		...{ data: '2026-01-31', importo_cent: 900, da: doppio.id, a: carta.id }
+	});
+
+	const r = await unisci(anna.token, { tipo: 'fondi', da: doppio.id, a: giusto.id });
+	assert.equal(r.status, 200, JSON.stringify(r.json));
+	const leggi = (c, id) => api('GET', `/api/collections/${c}/records/${id}`, { token: anna.token });
+	assert.equal((await leggi('fondi', carta.id)).json.paga_da, giusto.id);
+	assert.equal((await leggi('trasferimenti', p.id)).json.da, giusto.id);
+	assert.equal((await leggi('estratti', e.id)).json.fondo, giusto.id);
+	assert.equal((await leggi('fondi', giusto.id)).json.numero, '1234');
+
+	const no = await unisci(anna.token, { tipo: 'fondi', da: carta.id, a: giusto.id });
+	assert.equal(no.status, 400, 'un passaggio dal fondo a se stesso');
+	assert.equal((await leggi('fondi', carta.id)).status, 200);
 });

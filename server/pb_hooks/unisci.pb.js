@@ -1,5 +1,6 @@
 /// <reference path="../pb_data/types.d.ts" />
 
+// Un passaggio tra i due fondi uniti diventerebbe dal fondo a se stesso: l'unione si rifiuta (400).
 // POST /api/gs/unisci  { tipo: "esercenti" | "categorie" | "persone" | "fondi", da: id, a: id }
 //
 // Unisce due doppioni: tutto ciò che punta a "da" passa ad "a", poi "da" viene eliminato. Tutto in una
@@ -29,13 +30,22 @@ routerAdd(
 				riferimenti: [
 					['spese', 'persona'],
 					['users', 'persona'],
-					['fondi', 'persona']
+					['fondi', 'persona'],
+					['entrate', 'persona']
 				],
 				completa: ['colore']
 			},
 			fondi: {
-				riferimenti: [['spese', 'fondo']],
-				completa: ['colore', 'persona']
+				riferimenti: [
+					['spese', 'fondo'],
+					['movimenti', 'fondo'],
+					['entrate', 'fondo'],
+					['trasferimenti', 'da'],
+					['trasferimenti', 'a'],
+					['estratti', 'fondo'],
+					['fondi', 'paga_da']
+				],
+				completa: ['colore', 'persona', 'tipo', 'numero', 'paga_da']
 			}
 		};
 
@@ -70,6 +80,11 @@ routerAdd(
 			}
 			if (cambiata) tx.save(destinazione);
 
+			// una carta che si pagava dal doppione ora si pagherebbe da sola
+			if (tipo === 'fondi' && destinazione.getString('paga_da') === a) {
+				destinazione.set('paga_da', '');
+				tx.save(destinazione);
+			}
 			tx.delete(origine);
 		});
 
