@@ -9,7 +9,7 @@ export interface Spesa {
 	testo: string;
 	/** movimento di una carta (persona e fondo possono essere quelli della carta), documento, o spesa già nel
 	 * database a cui manca solo la categoria nuova */
-	tipo: 'mov' | 'doc' | 'vec';
+	tipo: 'mov' | 'doc' | 'vec' | 'cc' | 'ce';
 	/** di chi è secondo il codice fiscale stampato: si propone */
 	di?: { persona: string; fondo: string };
 	/** il negozio secondo le regole, se il testo cambia a ogni acquisto (codici d'ordine) */
@@ -25,7 +25,13 @@ export interface Risposta {
 	fondo: string;
 	/** le spese per cui è stata confermata */
 	spese: string[];
+	/** solo i movimenti dei conti: che cosa sono */
+	cosa?: Cosa;
+	/** solo le entrate: Stipendio, Rimborso… */
+	fonte?: string;
 }
+
+export type Cosa = 'spesa' | 'entrata' | 'passaggio';
 
 export interface NegozioNoto {
 	nome: string;
@@ -38,7 +44,7 @@ export interface Gruppo<T extends Spesa> {
 	spese: T[];
 	/** nessuna spesa nuova dall'ultima conferma */
 	confermato: boolean;
-	valori: Omit<Risposta, 'spese'>;
+	valori: Omit<Risposta, 'spese' | 'cosa' | 'fonte'> & Pick<Risposta, 'cosa' | 'fonte'>;
 }
 
 /** Il negozio già in anagrafica con questo nome, o il cui nome compare nella descrizione del movimento. */
@@ -91,7 +97,10 @@ export function raggruppaPerNegozio<T extends Spesa>(
 				esercente: vicina?.esercente ?? noto?.nome ?? testo,
 				categoria: vicina?.categoria ?? categoriaDi(testo) ?? noto?.categoria ?? '',
 				persona: (data ?? di ?? vicina)?.persona ?? '',
-				fondo: (data ?? di ?? vicina)?.fondo ?? ''
+				fondo: (data ?? di ?? vicina)?.fondo ?? '',
+				// solo i movimenti dei conti: che cosa sono e, per le entrate, la fonte
+				...((data ?? vicina)?.cosa && { cosa: (data ?? vicina)!.cosa }),
+				...((data ?? vicina)?.fonte && { fonte: (data ?? vicina)!.fonte })
 			}
 		};
 	});

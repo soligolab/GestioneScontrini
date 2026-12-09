@@ -39,13 +39,26 @@ export interface Noti {
 	persone: string[];
 	categorie: string[];
 	fondi: string[];
+	/** i fondi con tipo, ultime cifre e intestatario */
+	conti: { nome: string; tipo: string; numero: string; persona: string }[];
 	spese: SpesaNota[];
+	/** id dei movimenti degli estratti già nel database */
+	movimenti: string[];
 }
 
 /** Quello che è già nel database; tutto vuoto senza le credenziali. Solo lettura. */
 export async function datiNoti(): Promise<Noti> {
 	const pb = await accedi();
-	if (!pb) return { esercenti: [], persone: [], categorie: [], fondi: [], spese: [] };
+	if (!pb)
+		return {
+			esercenti: [],
+			persone: [],
+			categorie: [],
+			fondi: [],
+			conti: [],
+			spese: [],
+			movimenti: []
+		};
 	const { tutti } = pb;
 	const esercenti = await tutti<EsercenteNoto & { categoria_predefinita: string }>(
 		'esercenti',
@@ -53,7 +66,14 @@ export async function datiNoti(): Promise<Noti> {
 	);
 	const categorie = await tutti<{ id: string; nome: string }>('categorie', 'id,nome');
 	const persone = await tutti<{ id: string; nome: string }>('persone', 'id,nome');
-	const fondi = await tutti<{ id: string; nome: string }>('fondi', 'id,nome');
+	const fondi = await tutti<{
+		id: string;
+		nome: string;
+		tipo: string;
+		numero: string;
+		persona: string;
+	}>('fondi', 'id,nome,tipo,numero,persona');
+	const movimenti = await tutti<{ id: string }>('movimenti', 'id');
 	const spese = await tutti<SpesaNota>(
 		'spese',
 		'id,data,importo_cent,descrizione,esercente,persona,categoria,fondo'
@@ -71,6 +91,8 @@ export async function datiNoti(): Promise<Noti> {
 		persone: nomi(persone),
 		categorie: nomi(categorie),
 		fondi: nomi(fondi),
+		conti: fondi.map((f) => ({ ...f, persona: nome(persone, f.persona) })),
+		movimenti: movimenti.map((m) => m.id),
 		spese: spese.map((s) => ({
 			...s,
 			data: s.data.slice(0, 10),

@@ -13,7 +13,17 @@ import { existsSync, renameSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import { estrattiConto, type EstrattoLetto } from './conti.ts';
+import type { Cosa } from './dettagli.ts';
 import { datiNoti, documenti, type DocumentoLetto } from './documenti.ts';
+import {
+	domandeMovimenti,
+	domandeRiscontri,
+	domandeSenzaRiscontro,
+	domandeValutate,
+	righeConti,
+	type Contesto
+} from './pagina-conti.ts';
 import {
 	calcola,
 	caricaRisposte,
@@ -39,7 +49,17 @@ function scrivi(nome: string, dati: unknown) {
 	renameSync(file + '.tmp', file);
 }
 const risposte = caricaRisposte(archivio);
-const { verificati, intestatari, fondiCarte, doppioni, negozi, eccezioni } = risposte;
+const {
+	verificati,
+	intestatari,
+	fondiCarte,
+	doppioni,
+	negozi,
+	eccezioni,
+	riscontri,
+	contanti,
+	valutate
+} = risposte;
 
 // si rilegge ogni volta che si apre la pagina: i dati del database cambiano con l'app e con importa.ts
 let noti = await datiNoti();
@@ -184,8 +204,16 @@ function domandeNegozi(stato: Stato, confermate: Confermata[], titolo: string, i
 }
 
 /** Le domande in cima alla pagina: di chi è ogni carta, le possibili spese doppie, negozi e categorie. */
-function domande(letti: DocumentoLetto[]) {
-	const stato = calcola(risposte, noti, letti);
+function domande(letti: DocumentoLetto[], estrattiConti: EstrattoLetto[]) {
+	const stato = calcola(risposte, noti, letti, estrattiConti);
+	const contesto: Contesto = { noti, risposte, stato, esc, euro, scegli, giornoMese, dellaCarta };
+	const contiCorrenti = righeConti(contesto, estrattiConti);
+	const sezioni = [
+		domandeRiscontri(contesto),
+		domandeMovimenti(contesto),
+		domandeSenzaRiscontro(contesto),
+		domandeValutate(contesto)
+	];
 	const estratti = letti
 		.map((d, i) => ({ d, n: i + 1, conto: contoDi(d, verificati[d.id]) }))
 		.filter(({ d, conto }) => {
@@ -228,10 +256,13 @@ function domande(letti: DocumentoLetto[]) {
 		'Spese già nel database: la categoria nuova',
 		'vecchie'
 	);
-	const { passaggi, importate } = stato;
-	aperte += nuove.aperte + ricatalogare.aperte;
+	const { importate } = stato;
+	aperte += nuove.aperte + ricatalogare.aperte + contiCorrenti.aperte;
+	for (const s of sezioni) aperte += s.aperte;
 	const html =
-		(conti.length ? `<h2>Di chi sono le carte e i conti</h2><ul>${conti.join('')}</ul>` : '') +
+		(conti.length || contiCorrenti.html
+			? `<h2>Di chi sono le carte e i conti</h2><ul>${conti.join('')}${contiCorrenti.html}</ul>`
+			: '') +
 		(coppie.length
 			? `<h2>Stessa data e stesso importo: è una spesa sola?</h2><ul>${coppie.join('')}</ul>`
 			: '') +
@@ -240,9 +271,7 @@ function domande(letti: DocumentoLetto[]) {
 		(importate
 			? `<p>${importate} spese di questi documenti sono già nel database: si correggono nell’app.</p>`
 			: '') +
-		(passaggi
-			? `<p>${passaggi} spese già nel database sembrano passaggi tra fondi (saldo della carta, prelievi): restano come sono, le vediamo con le entrate.</p>`
-			: '');
+		sezioni.map((s) => s.html).join('');
 	const di = Object.fromEntries(estratti.map(({ d, conto }) => [d.id, intestatari[conto] ?? '']));
 	return { html, aperte, di, categorie: categorieNote(stato) };
 }
@@ -259,7 +288,8 @@ article.giusto{border-color:#10b981}article.scartato{border-color:#94a3b8}articl
 label{display:grid;grid-template-columns:90px 1fr;margin:8px 0;align-items:center}input,select{font:inherit;padding:6px;border:1px solid #cbd5e1;border-radius:6px;width:100%;box-sizing:border-box}
 .dubbio input,.dubbio select{background:#fef3c7;border-color:#f59e0b}table{width:100%;border-spacing:2px}td:nth-child(1){width:150px}td:nth-child(3){width:100px}td:nth-child(4){width:30px}.num{text-align:right}
 button{font:inherit;padding:8px 14px;border:0;border-radius:8px;background:#e2e8f0;cursor:pointer}form p button:first-child{background:#0f766e;color:#fff}.ok{color:#047857}.attenzione{color:#b45309;font-weight:600}
-@media(max-width:900px){article{grid-template-columns:1fr}}`;
+@media(max-width:900px){article{grid-template-columns:1fr}}
+li[data-cosa]:not([data-cosa=spesa]) .solo-spesa,li[data-cosa]:not([data-cosa=entrata]) .solo-entrata,li[data-cosa]:not([data-cosa=passaggio]) .solo-passaggio,li[data-cosa=passaggio] .non-passaggio{display:none}#domande li small{color:#475569}`;
 
 const SCRIPT = `
 // somma delle righe confrontata col totale, aggiornata a ogni tasto
@@ -317,12 +347,12 @@ async function chiedi(){
 	q.innerHTML=d.html;
 	// quello che stavi scrivendo nelle altre righe resta
 	for(const e of q.querySelectorAll('details'))e.open=aperti.has(e.dataset.apri);
-	for(const e of q.querySelectorAll('li input,li select')){const b=bozze.get(diChi(e));if(b!==undefined)e.value=b}
+	for(const e of q.querySelectorAll('li input,li select')){const b=bozze.get(diChi(e));if(b!==undefined)e.value=b;if(e.name==='cosa')riga(e).dataset.cosa=e.value}
 	document.querySelector('#categorie').replaceChildren(...d.categorie.map(c=>new Option(c,c)));
 	document.querySelector('#aperte').textContent=d.aperte?d.aperte+(d.aperte===1?' domanda per te':' domande per te'):'nessuna domanda aperta';
 	for(const a of document.querySelectorAll('article')){const p=d.di[a.dataset.id];a.querySelector('.di').textContent=p?'di '+p:''}
 }
-const bozze=new Map(),riga=e=>e.closest('li'),idRiga=l=>JSON.stringify([l.dataset.conto,l.dataset.gruppo,l.dataset.spesa]),diChi=e=>idRiga(riga(e))+e.name;
+const bozze=new Map(),riga=e=>e.closest('li'),idRiga=l=>JSON.stringify([l.dataset.conto,l.dataset.gruppo,l.dataset.spesa,l.dataset.valuta,l.dataset.chiaveRiscontro,l.dataset.chiaveContanti]),diChi=e=>idRiga(riga(e))+e.name;
 document.addEventListener('input',e=>{if(e.target.closest('#domande li'))bozze.set(diChi(e.target),e.target.value)});
 // negozio già noto: propone la sua categoria, se non ne hai scritta una
 document.addEventListener('change',e=>{
@@ -331,24 +361,33 @@ document.addEventListener('change',e=>{
 	if(!c.value&&o&&o.dataset.categoria){c.value=o.dataset.categoria;bozze.set(diChi(c),c.value)}
 });
 async function completa(l,dati){
-	for(const e of l.querySelectorAll(':scope > input,:scope > select'))dati[e.name]=e.value.trim();
+	for(const e of l.querySelectorAll(':scope > input,:scope > select,:scope > span > select'))dati[e.name]=e.value.trim();
 	await rispondi(dati,l);
 }
 // solo le righe a cui non manca niente; una categoria nuova si chiede comunque
 async function confermaTutte(id){
 	const pronte=[...document.getElementById(id).children].filter(l=>{
 		const v=n=>l.querySelector(':scope > [name='+n+']')?.value.trim();
-		return v('categoria')&&v('esercente')!==''&&(v('persona')!==''||l.dataset.gruppo.startsWith('mov '));
+		const cosa=v('cosa');if(cosa==='entrata')return true;if(cosa==='passaggio')return !!l.querySelector('[name=fondo]').value;
+	return v('categoria')&&v('esercente')!==''&&(v('persona')!==''||!l.dataset.gruppo.startsWith('doc '));
 	});
 	if(!pronte.length)return alert('Nessuna riga è completa: manca la categoria o la persona.');
 	if(!confirm('Confermi '+pronte.length+(pronte.length===1?' riga così com’è?':' righe così come le vedi?')))return;
 	for(const l of pronte){
 		const dati={gruppo:l.dataset.gruppo};
-		for(const e of l.querySelectorAll(':scope > input,:scope > select'))dati[e.name]=e.value.trim();
+		for(const e of l.querySelectorAll(':scope > input,:scope > select,:scope > span > select'))dati[e.name]=e.value.trim();
 		if(!await manda(dati,l))break;
 	}
 	await chiedi();
 }
+async function confermaForti(){
+	const forti=[...document.querySelectorAll('[data-forte=true].dubbio')];
+	if(!forti.length||!confirm('Confermi '+forti.length+' scontrini trovati negli estratti con data, ora e importo uguali?'))return;
+	for(const l of forti)if(!await manda({chiaveRiscontro:l.dataset.chiaveRiscontro,risposta:'si'},l))break;
+	await chiedi();
+}
+// che cos'è: mostra solo i campi che servono
+document.addEventListener('change',e=>{if(e.target.matches('#domande [name=cosa]'))riga(e.target).dataset.cosa=e.target.value});
 async function rispondi(dati,l){if(await manda(dati,l))await chiedi()}
 async function manda(dati,l){
 	const r=await fetch('/rispondi',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(dati)}).catch(()=>null);
@@ -374,6 +413,10 @@ document.addEventListener('click',e=>{
 	if(e.target.matches('.tutte'))confermaTutte(e.target.dataset.elenco);
 	if(e.target.matches('.negozio')){const l=riga(e.target);completa(l,{gruppo:l.dataset.gruppo})}
 	if(e.target.matches('.eccezione')){const l=riga(e.target);completa(l,{spesa:l.dataset.spesa})}
+	if(e.target.matches('[data-riscontro]'))rispondi({chiaveRiscontro:e.target.closest('li').dataset.chiaveRiscontro,risposta:e.target.dataset.riscontro});
+	if(e.target.matches('.riscontri-forti'))confermaForti();
+	if(e.target.matches('[data-contanti]'))rispondi({chiaveContanti:e.target.closest('li').dataset.chiaveContanti,contanti:e.target.dataset.contanti});
+	if(e.target.matches('.valuta')){const l=riga(e.target),d={valuta:l.dataset.valuta};for(const x of l.querySelectorAll('select,input'))d[x.name]=x.value.trim();rispondi(d,l)}
 	if(e.target.matches('[data-risposta]'))rispondi({chiave:e.target.closest('li').dataset.chiave,risposta:e.target.dataset.risposta});
 	if(e.target.matches('[data-z]')){const v=e.target.closest('.vista'),k=Number(e.target.dataset.z);zoom(v,k?stato(v).z*k:1)}
 	if(e.target.matches('.togli')){const f=e.target.form;e.target.closest('tr').remove();somma(f)}
@@ -408,10 +451,11 @@ const server = createServer(async (req, res) => {
 		const url = new URL(req.url ?? '/', `http://127.0.0.1:${PORTA}`);
 		if (['/', '/salva'].includes(url.pathname)) noti = await datiNoti();
 		const letti = elenco();
+		const conti = estrattiConto(archivio);
 		if (req.method === 'GET' && url.pathname === '/') {
 			const pagina = `<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Verifica scontrini</title><style>${STILE}</style>
 <header>Verificati <b id="conta"></b> · <a href="#domande" id="aperte"></a> · in giallo i campi da controllare · clic sulla foto per ingrandire, trascina per spostarti, rotella per regolare</header>
-<datalist id="noti">${calcola(risposte, noti, letti)
+<datalist id="noti">${calcola(risposte, noti, letti, conti)
 				.esercenti.map(
 					(e) => `<option value="${esc(e.nome)}" data-categoria="${esc(e.categoria)}">`
 				)
@@ -436,7 +480,7 @@ const server = createServer(async (req, res) => {
 			return rispondi(200, 'image/jpeg', stdout);
 		}
 		if (req.method === 'GET' && url.pathname === '/domande')
-			return rispondi(200, 'application/json', JSON.stringify(domande(letti)));
+			return rispondi(200, 'application/json', JSON.stringify(domande(letti, conti)));
 		if (req.method !== 'POST') return testo(404, 'no');
 		if (req.headers['content-type'] !== 'application/json') return testo(415, 'no');
 		let corpo = '';
@@ -450,6 +494,32 @@ const server = createServer(async (req, res) => {
 				fondiCarte[r.conto] = r.fondo;
 				scrivi('intestatari.json', intestatari);
 				scrivi('fondi-carte.json', fondiCarte);
+			} else if (r.chiaveRiscontro && (r.risposta === 'si' || r.risposta === 'no')) {
+				riscontri[r.chiaveRiscontro] = r.risposta;
+				scrivi('riscontri.json', riscontri);
+			} else if (r.chiaveContanti && (r.contanti === 'true' || r.contanti === 'false')) {
+				contanti[r.chiaveContanti] = r.contanti === 'true';
+				scrivi('contanti.json', contanti);
+			} else if (r.valuta) {
+				const stato = calcola(risposte, noti, letti, conti);
+				if (!stato.daValutare.some((s) => s.id === r.valuta))
+					return testo(404, 'spesa non trovata: ricarica la pagina');
+				const { cosa, categoria = '', da = '', a = '' } = r;
+				if (!['spesa', 'passaggio', 'elimina'].includes(cosa))
+					return testo(400, 'scegli che cosa farne');
+				if (cosa === 'spesa' && !categoria) return testo(400, 'manca la categoria');
+				if (
+					cosa === 'passaggio' &&
+					(!noti.fondi.includes(da) || !noti.fondi.includes(a) || da === a)
+				)
+					return testo(400, 'scegli due fondi diversi');
+				valutate[r.valuta] =
+					cosa === 'spesa'
+						? { cosa, categoria }
+						: cosa === 'passaggio'
+							? { cosa, da, a }
+							: { cosa: 'elimina' };
+				scrivi('valutate.json', valutate);
 			} else if (r.chiave && (r.risposta === 'stessa' || r.risposta === 'diverse')) {
 				doppioni[r.chiave] = r.risposta;
 				scrivi('doppioni.json', doppioni);
@@ -459,22 +529,40 @@ const server = createServer(async (req, res) => {
 				if (fondo && !noti.fondi.includes(fondo)) return testo(400, 'scegli un fondo');
 				if (categoria.length > 60 || esercente.length > 120) return testo(400, 'nome troppo lungo');
 				// una categoria nuova va voluta: un errore di battitura ne creerebbe una per sbaglio
-				const stato = calcola(risposte, noti, letti);
+				const stato = calcola(risposte, noti, letti, conti);
 				const uguale = categorieNote(stato).find(
 					(c) => c.toLowerCase() === categoria.toLowerCase()
 				);
-				if (categoria && !uguale && !r.nuova)
+				const cosa = r.cosa as Cosa | undefined;
+				if (categoria && !uguale && !r.nuova && cosa !== 'entrata' && cosa !== 'passaggio')
 					return testo(409, `La categoria "${categoria}" non esiste ancora. La aggiungo?`);
 				const scelta = { categoria: uguale ?? categoria, persona, fondo };
-				const gruppi = stato.gruppi([...stato.nuove, ...stato.vecchie]);
+				const gruppi = stato.gruppi([...stato.nuove, ...stato.vecchie, ...stato.conti]);
 				if (r.gruppo) {
 					const g = gruppi.find((x) => x.chiave === r.gruppo);
 					if (!g) return testo(404, 'negozio non trovato: ricarica la pagina');
 					const { tipo } = g.spese[0];
+					const spese = g.spese.map((s) => s.chiave);
+					if (tipo === 'cc' || tipo === 'ce') {
+						if (!cosa || !['spesa', 'entrata', 'passaggio'].includes(cosa))
+							return testo(400, 'scegli che cos’è');
+						if (cosa === 'spesa' && (!esercente || !categoria))
+							return testo(400, 'mancano negozio o categoria');
+						if (cosa === 'passaggio' && !fondo) return testo(400, 'scegli l’altro fondo');
+						const fonte = (r.fonte ?? '').slice(0, 60);
+						negozi[r.gruppo] =
+							cosa === 'spesa'
+								? { esercente, ...scelta, fondo: '', cosa, spese }
+								: cosa === 'entrata'
+									? { esercente: '', categoria: '', persona, fondo: '', fonte, cosa, spese }
+									: { esercente: '', categoria: '', persona: '', fondo, cosa, spese };
+						scrivi('negozi.json', negozi);
+						return testo(200, 'ok');
+					}
 					if (!esercente && tipo !== 'vec') return testo(400, 'manca il negozio');
 					if (!categoria) return testo(400, 'manca la categoria');
 					if (!persona && tipo === 'doc') return testo(400, 'scegli una persona');
-					negozi[r.gruppo] = { esercente, ...scelta, spese: g.spese.map((s) => s.chiave) };
+					negozi[r.gruppo] = { esercente, ...scelta, spese };
 					scrivi('negozi.json', negozi);
 				} else {
 					if (!gruppi.some((g) => g.spese.some((s) => s.chiave === r.spesa)))

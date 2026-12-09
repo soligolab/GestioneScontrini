@@ -35,7 +35,9 @@ const chiaveDi = (a: Lato, b: Lato) =>
 export function riscontri<D extends Lato, M extends Lato>(
 	documenti: D[],
 	movimenti: M[],
-	tolleranza: (m: M) => number = () => 1
+	tolleranza: (m: M) => number = () => 1,
+	/** coppie già scartate: si cercano altri candidati */
+	escluse: Set<string> = new Set()
 ): Proposta<D, M>[] {
 	const candidate = documenti.flatMap((doc) =>
 		movimenti
@@ -47,6 +49,7 @@ export function riscontri<D extends Lato, M extends Lato>(
 				return { doc, mov, g, scarto, conOra };
 			})
 			.filter(({ g, conOra, mov }) => g <= (conOra ? 0 : tolleranza(mov)))
+			.filter(({ doc, mov }) => !escluse.has(chiaveDi(doc, mov)))
 	);
 	const quante = (x: Lato, lato: 'doc' | 'mov') => candidate.filter((c) => c[lato] === x).length;
 	const usati = new Set<Lato>();
