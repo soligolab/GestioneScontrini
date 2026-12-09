@@ -462,7 +462,7 @@ const server = createServer(async (req, res) => {
 			if (stessa(url.searchParams.get('chiave'))) {
 				res.writeHead(303, {
 					Location: '/',
-					'Set-Cookie': `${BISCOTTO}=${CHIAVE}; HttpOnly; SameSite=Strict; Path=/`
+					'Set-Cookie': `${BISCOTTO}=${CHIAVE}; HttpOnly; SameSite=Lax; Path=/`
 				});
 				return res.end();
 			}
