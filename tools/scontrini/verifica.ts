@@ -253,13 +253,25 @@ function domande(letti: DocumentoLetto[], estrattiConti: EstrattoLetto[]) {
 
 	const voce = (v: { n: number; testo: string }) =>
 		`<span>${v.n ? `<a href="#d${v.n}">documento n. ${v.n}</a>` : '<i>già nel database</i>'}: ${esc(v.testo)}</span>`;
-	const coppie = stato.coppie.map((c) => {
-		const r = doppioni[c.chiave];
+	const ripetute = new Set(stato.ripetuti.flatMap((r) => r.chiavi));
+	const riga = (c: Stato['coppie'][number]) => {
+		const r = stato.doppioni[c.chiave];
 		if (!r) aperte++;
 		const bottone = (valore: string, testo: string) =>
 			`<button type="button" data-risposta="${valore}" aria-pressed="${r === valore}">${testo}</button>`;
 		return `<li class="${r ? '' : 'dubbio'}" data-chiave="${esc(c.chiave)}"><b>${giornoMese(c.a.data)} · ${euro(c.a.cent)} €</b> ${voce(c.a)} ${voce(c.b)} ${bottone('stessa', 'È la stessa spesa')} ${bottone('diverse', 'Sono due spese')}</li>`;
-	});
+	};
+	// un estratto fotografato due volte: una riga sola, le coppie restano lì sotto per chi vuole cambiarne una
+	const coppie = [
+		...stato.ripetuti.map(
+			(e) =>
+				`<li><span><a href="#d${e.copia}">Il documento n. ${e.copia}</a> ripete l’estratto <a href="#d${e.originale}">n. ${e.originale}</a>: le sue ${e.righe} righe contano una volta sola.</span><details><summary>Le righe una per una, se una è davvero un’altra spesa</summary><ul>${stato.coppie
+					.filter((c) => e.chiavi.includes(c.chiave))
+					.map(riga)
+					.join('')}</ul></details></li>`
+		),
+		...stato.coppie.filter((c) => !ripetute.has(c.chiave)).map(riga)
+	];
 	const nuove = domandeNegozi(
 		stato,
 		stato.nuove,

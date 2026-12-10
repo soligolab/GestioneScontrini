@@ -9,7 +9,7 @@ import { coperto, giroconti, riscontri, type Periodi } from './abbina.ts';
 import type { EstrattoLetto } from './conti.ts';
 import { raggruppaPerNegozio, type Cosa, type Gruppo, type Risposta } from './dettagli.ts';
 import type { DocumentoLetto, Noti, SpesaNota } from './documenti.ts';
-import { coppieDoppie, senzaDoppie, type Voce } from './doppie.ts';
+import { coppieDoppie, estrattiRipetuti, senzaDoppie, type Voce } from './doppie.ts';
 
 export interface Verificato {
 	esito: 'giusto' | 'scartato';
@@ -161,7 +161,7 @@ export function calcola(
 	letti: DocumentoLetto[],
 	estratti: EstrattoLetto[] = []
 ) {
-	const { verificati, doppioni, negozi, regole } = risposte;
+	const { verificati, negozi, regole } = risposte;
 	const dismessa = (c: string | undefined) => !!c && regole.dismesse.includes(c);
 	const esercenti = tutti.esercenti.map((e) =>
 		dismessa(e.categoria) ? { ...e, categoria: undefined } : e
@@ -188,6 +188,14 @@ export function calcola(
 				testo: [s.esercente, s.descrizione, s.persona].filter(Boolean).join(' · ')
 			}))
 	];
+
+	const coppie = coppieDoppie(voci);
+	// due foto dello stesso estratto della carta: le righe ripetute sono la stessa spesa, salvo risposta diversa
+	const ripetuti = estrattiRipetuti(voci, coppie);
+	const doppioni: Record<string, 'stessa' | 'diverse'> = {
+		...Object.fromEntries(ripetuti.flatMap((r) => r.chiavi).map((k) => [k, 'stessa'])),
+		...risposte.doppioni
+	};
 
 	// spese già nel database senza categoria o con una categoria dismessa
 	const daRicatalogare = tutti.spese.filter((s) => !s.categoria || dismessa(s.categoria));
@@ -263,7 +271,10 @@ export function calcola(
 	return {
 		/** senza le categorie dismesse */
 		esercenti,
-		coppie: coppieDoppie(voci),
+		coppie,
+		/** le risposte sui doppioni, con quelle che vengono da un estratto fotografato due volte */
+		doppioni,
+		ripetuti,
 		/** una volta sola, che nel database non ci sono ancora */
 		nuove: senzaDoppie(voci, doppioni).filter((s) => s.tipo !== 'db' && !s.importata),
 		importate: confermate.filter((s) => s.importata).length,
@@ -372,7 +383,8 @@ export interface Pronta {
 
 /** Le spese a cui non manca nessuna risposta, con i valori confermati. Le altre aspettano. */
 export function pronte(risposte: Risposte, stato: Stato, spese: Confermata[]): Pronta[] {
-	const { negozi, eccezioni, intestatari, fondiCarte, doppioni } = risposte;
+	const { negozi, eccezioni, intestatari, fondiCarte } = risposte;
+	const { doppioni } = stato;
 	const inDubbio = new Set(
 		stato.coppie.filter((c) => !doppioni[c.chiave]).flatMap(({ a, b }) => [a.chiave, b.chiave])
 	);
