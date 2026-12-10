@@ -197,7 +197,10 @@ export function calcola(
 	const alias = regole.negozi.map(([re, nome]) => ({ re: new RegExp(re), nome }));
 	const riunito = (s: Confermata) => {
 		const negozio =
-			s.tipo === 'mov' ? alias.find(({ re }) => re.test(chiaveNome(s.testo)))?.nome : undefined;
+			// estratti della carta e movimenti dei conti; gli scontrini hanno già il loro negozio
+			['mov', 'cc', 'ce'].includes(s.tipo)
+				? alias.find(({ re }) => re.test(chiaveNome(s.testo)))?.nome
+				: undefined;
 		return negozio ? { negozio, nota: s.testo } : {};
 	};
 	const proposte = regole.proposte.map(([re, categoria]) => ({ re: new RegExp(re), categoria }));

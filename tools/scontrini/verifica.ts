@@ -8,10 +8,11 @@
 // Da <archivio>/regole.json, se c'è, prende le categorie da proporre (vedi README).
 // Non scrive nel database.
 // Risponde solo a questo PC. Con ASCOLTA=<indirizzo del PC nella rete di casa> risponde anche al telefono, a chi
-// apre una volta l'indirizzo con la chiave che stampa all'avvio (cambia a ogni avvio). Le stesse variabili d'ambiente di documenti.ts per gli esercenti noti.
+// apre una volta l'indirizzo con la chiave che stampa all'avvio. La chiave sta in
+// <archivio>/chiave-telefono.txt: per cambiarla spostala altrove e riavvia. Le stesse variabili d'ambiente di documenti.ts per gli esercenti noti.
 import { execFile } from 'node:child_process';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { existsSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -41,15 +42,22 @@ const esegui = promisify(execFile);
 const PORTA = Number(process.env.PORTA ?? 8095);
 /** Dalla rete di casa solo chi ha la chiave; il PC stesso entra senza. */
 const ASCOLTA = process.env.ASCOLTA;
-const CHIAVE = randomBytes(18).toString('base64url');
-const BISCOTTO = 'verifica';
-const stessa = (a: string | null | undefined) =>
-	!!a && a.length === CHIAVE.length && timingSafeEqual(Buffer.from(a), Buffer.from(CHIAVE));
 const archivio = process.argv[2];
 if (!archivio || !existsSync(archivio)) {
 	console.error('Uso: node tools/scontrini/verifica.ts <archivio>');
 	process.exit(1);
 }
+/** La stessa a ogni avvio, così il telefono resta dentro anche dopo un riavvio della pagina. */
+const CHIAVE = (() => {
+	const file = join(archivio, 'chiave-telefono.txt');
+	if (existsSync(file)) return readFileSync(file, 'utf8').trim();
+	const nuova = randomBytes(18).toString('base64url');
+	writeFileSync(file, nuova, { mode: 0o600 });
+	return nuova;
+})();
+const BISCOTTO = 'verifica';
+const stessa = (a: string | null | undefined) =>
+	!!a && a.length === CHIAVE.length && timingSafeEqual(Buffer.from(a), Buffer.from(CHIAVE));
 
 function scrivi(nome: string, dati: unknown) {
 	const file = join(archivio, nome);
